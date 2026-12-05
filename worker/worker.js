@@ -1,8 +1,12 @@
-// Cloudflare Worker: small proxy between the static page and a free LLM API.
+// Cloudflare Worker: small proxy between the static page and the Gemini API.
 // The API key is a Worker secret (GEMINI_API_KEY). It is never stored in this repo.
 // Deploy: wrangler deploy, then wrangler secret put GEMINI_API_KEY
+//
+// Two modes:
+//   { mode: "guide", messages: [...] }  career guide chat (default)
+//   { mode: "jobs",  profile: {...} }   live job search, grounded in Google Search results
 
-const SYSTEM_PROMPT = [
+const GUIDE_PROMPT = [
   'You are a career guide for job seekers in Bangladesh.',
   'The user gives skills, education, city and experience. Reply with these sections:',
   '1) Matching roles (3 to 5), 2) Skill gaps, 3) A 30/60/90 day study plan,',
@@ -15,7 +19,22 @@ const SYSTEM_PROMPT = [
   'Reply in the language the user wrote in (Bangla or English).'
 ].join(' ');
 
+const JOBS_PROMPT = [
+  'You help job seekers in Bangladesh find real, currently open jobs.',
+  'Use Google Search to find job postings that fit the profile. Prefer postings from the last 30 days',
+  'on Bdjobs, LinkedIn, company career pages, government circulars, Skill.jobs, Chakri.com and remote job boards.',
+  'Only include a job if you saw it in the search results. Never make up a job, company, salary or deadline.',
+  'If a detail was not in the posting, use an empty string.',
+  'Reply with ONLY a JSON object, no other text, in this shape:',
+  '{"jobs":[{"title":"","company":"","location":"","type":"","deadline":"","salary":"","url":"","fit":""}],',
+  '"roles":["role names worth searching for"],"tip":""}',
+  'url must be the posting page you found. fit is one short sentence on why it suits this person.',
+  'Give up to 8 jobs, best fit first. roles has 3 to 5 job titles for this profile.',
+  'tip is one practical sentence about applying. Write fit and tip in the language of the profile text.'
+].join(' ');
+
 const MAX_INPUT_CHARS = 1500;
+const MAX_FIELD_CHARS = 200;
 const MAX_HISTORY = 6;
 
 function corsHeaders(env) {
@@ -33,57 +52,134 @@ function reply(body, status, env) {
   });
 }
 
+async function callGemini(env, body) {
+  const model = env.MODEL || 'gemini-2.5-flash';
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+function textOf(data) {
+  const c = data && data.candidates && data.candidates[0];
+  const parts = c && c.content && c.content.parts;
+  return parts ? parts.map(function (p) { return p.text || ''; }).join('') : '';
+}
+
+// Pull the first {...} block out of the model text and parse it.
+function parseJson(text) {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try { return JSON.parse(text.slice(start, end + 1)); } catch (e) { return null; }
+}
+
+function str(v, max) { return String(v == null ? '' : v).trim().slice(0, max || 300); }
+
+function hostOf(u) {
+  try {
+    const h = new URL(u).hostname.toLowerCase();
+    return h.startsWith('www.') ? h.slice(4) : h;
+  } catch (e) { return ''; }
+}
+
+// Domains Google actually returned for this answer. Grounding chunk titles are domain names.
+function groundedSources(data) {
+  const c = data && data.candidates && data.candidates[0];
+  const chunks = (c && c.groundingMetadata && c.groundingMetadata.groundingChunks) || [];
+  const out = [];
+  const seen = {};
+  for (const ch of chunks) {
+    if (!ch.web || !ch.web.uri) continue;
+    const domain = str(ch.web.title, 100).toLowerCase().replace(/^www\./, '');
+    if (seen[domain]) continue;
+    seen[domain] = true;
+    out.push({ domain: domain, uri: ch.web.uri });
+  }
+  return out;
+}
+
+// A job link is kept only when its site is one of the grounded sources,
+// so a made-up URL never reaches the user. Otherwise the page shows search links instead.
+function cleanJobs(raw, sources) {
+  const domains = sources.map(function (s) { return s.domain; });
+  const jobs = Array.isArray(raw) ? raw.slice(0, 8) : [];
+  return jobs.map(function (j) {
+    const url = str(j.url, 500);
+    const host = hostOf(url);
+    const verified = !!host && /^https?:/i.test(url) && domains.some(function (d) {
+      return d && (host === d || host.endsWith('.' + d) || d.endsWith('.' + host));
+    });
+    return {
+      title: str(j.title, 120), company: str(j.company, 120), location: str(j.location, 120),
+      type: str(j.type, 60), deadline: str(j.deadline, 60), salary: str(j.salary, 80),
+      fit: str(j.fit, 300), url: verified ? url : '', site: host
+    };
+  }).filter(function (j) { return j.title; });
+}
+
+async function guide(payload, env) {
+  const messages = Array.isArray(payload.messages) ? payload.messages.slice(-MAX_HISTORY) : [];
+  const contents = [];
+  for (const m of messages) {
+    const text = str(m.text, MAX_INPUT_CHARS);
+    if (!text) continue;
+    contents.push({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: text }] });
+  }
+  if (contents.length === 0 || contents[contents.length - 1].role !== 'user') {
+    return reply({ error: 'Last message must be from the user.' }, 400, env);
+  }
+  const data = await callGemini(env, {
+    systemInstruction: { parts: [{ text: GUIDE_PROMPT }] },
+    contents: contents,
+    generationConfig: { temperature: 0.4, maxOutputTokens: 2048 }
+  });
+  if (!data) return reply({ error: 'The AI service is busy or the free limit is reached. Try again later.' }, 502, env);
+  return reply({ answer: textOf(data) || 'No answer. Please rephrase.' }, 200, env);
+}
+
+async function jobs(payload, env) {
+  const p = payload.profile || {};
+  const profile = {
+    skills: str(p.skills, MAX_FIELD_CHARS), edu: str(p.edu, MAX_FIELD_CHARS),
+    city: str(p.city, 80), exp: str(p.exp, MAX_FIELD_CHARS), extra: str(p.extra, 400)
+  };
+  if (!profile.skills) return reply({ error: 'Add your skills first.' }, 400, env);
+
+  const ask = 'Today is ' + new Date().toISOString().slice(0, 10) + '. Find open jobs in Bangladesh for this person.\n' +
+    'Skills: ' + profile.skills + '\nEducation: ' + (profile.edu || 'not given') +
+    '\nCity: ' + (profile.city || 'anywhere in Bangladesh') + '\nExperience: ' + (profile.exp || 'not given') +
+    (profile.extra ? '\nNotes: ' + profile.extra : '');
+
+  const data = await callGemini(env, {
+    systemInstruction: { parts: [{ text: JOBS_PROMPT }] },
+    contents: [{ role: 'user', parts: [{ text: ask }] }],
+    tools: [{ google_search: {} }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
+  });
+  if (!data) return reply({ error: 'The AI service is busy or the free limit is reached. Try again later.' }, 502, env);
+
+  const parsed = parseJson(textOf(data)) || {};
+  const sources = groundedSources(data);
+  return reply({
+    jobs: cleanJobs(parsed.jobs, sources),
+    roles: (Array.isArray(parsed.roles) ? parsed.roles : []).slice(0, 5).map(function (r) { return str(r, 80); }).filter(Boolean),
+    tip: str(parsed.tip, 300),
+    sources: sources.slice(0, 10)
+  }, 200, env);
+}
+
 export default {
   async fetch(request, env) {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders(env) });
-    }
-    if (request.method !== 'POST') {
-      return reply({ error: 'Use POST.' }, 405, env);
-    }
-
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(env) });
+    if (request.method !== 'POST') return reply({ error: 'Use POST.' }, 405, env);
     let payload;
-    try {
-      payload = await request.json();
-    } catch (e) {
-      return reply({ error: 'Invalid JSON.' }, 400, env);
-    }
-
-    const messages = Array.isArray(payload.messages) ? payload.messages.slice(-MAX_HISTORY) : [];
-    if (messages.length === 0) {
-      return reply({ error: 'No messages.' }, 400, env);
-    }
-
-    const contents = [];
-    for (const m of messages) {
-      const text = String(m.text || '').slice(0, MAX_INPUT_CHARS);
-      if (!text.trim()) continue;
-      contents.push({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: text }] });
-    }
-    if (contents.length === 0 || contents[contents.length - 1].role !== 'user') {
-      return reply({ error: 'Last message must be from the user.' }, 400, env);
-    }
-
-    const model = env.MODEL || 'gemini-2.0-flash';
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
-
-    const upstream = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: contents,
-        generationConfig: { temperature: 0.4, maxOutputTokens: 900 }
-      })
-    });
-
-    if (!upstream.ok) {
-      return reply({ error: 'The AI service is busy or the free limit is reached. Try again later.' }, 502, env);
-    }
-
-    const data = await upstream.json();
-    const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-    const answer = parts ? parts.map(function (p) { return p.text || ''; }).join('') : '';
-    return reply({ answer: answer || 'No answer. Please rephrase.' }, 200, env);
+    try { payload = await request.json(); } catch (e) { return reply({ error: 'Invalid JSON.' }, 400, env); }
+    if (!env.GEMINI_API_KEY) return reply({ error: 'The Worker has no GEMINI_API_KEY secret yet.' }, 500, env);
+    return payload && payload.mode === 'jobs' ? jobs(payload, env) : guide(payload || {}, env);
   }
 };

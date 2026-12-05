@@ -11,9 +11,16 @@ A free AI career guide for job seekers in Bangladesh. You enter your skills, edu
 
 It works in Bangla and English.
 
+## Find jobs mode
+
+The "Find jobs for me" button asks the Worker to search the web (Gemini with Google Search grounding) for open jobs that fit your profile. You get job cards with company, location and deadline when the posting shows them, plus search links for Bdjobs, LinkedIn, Google Jobs and Skill.jobs.
+
+- A job link is shown only if its site appeared in the search results. Otherwise you get search links, never a made-up link.
+- Postings can be old or closed, so open the link and check before you apply. Never pay anyone to get a job.
+
 ## What it does not do
 
-- It does not scrape job sites or list live vacancies. Listings go stale and many sites forbid scraping.
+- It does not scrape job sites. Jobs come from public web search results.
 - It does not invent salaries or deadlines. Any salary range is a rough estimate to verify.
 - It does not store user data.
 
