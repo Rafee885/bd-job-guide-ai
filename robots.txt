@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://rafee885.github.io/bd-job-guide-ai/sitemap.xml

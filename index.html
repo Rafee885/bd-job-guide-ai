@@ -6,6 +6,13 @@
 <title>BD Job Guide AI: find jobs in Bangladesh that fit you</title>
 <meta name="description" content="Free AI job finder for Bangladesh. Search by skill or job title to get job ideas, remote jobs, links to Bdjobs and LinkedIn, and a career plan.">
 <meta name="theme-color" content="#006a4e">
+<link rel="canonical" href="https://rafee885.github.io/bd-job-guide-ai/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="BD Job Guide AI: find jobs in Bangladesh that fit you">
+<meta property="og:description" content="Free AI job finder for Bangladesh. Remote jobs, employer-posted jobs, CV check, application writer and career help.">
+<meta property="og:url" content="https://rafee885.github.io/bd-job-guide-ai/">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"BD Job Guide AI","url":"https://rafee885.github.io/bd-job-guide-ai/","applicationCategory":"BusinessApplication","operatingSystem":"Any","description":"Free AI job finder and career guide for job seekers in Bangladesh.","inLanguage":["en","bn"],"offers":{"@type":"Offer","price":"0","priceCurrency":"BDT"},"creator":{"@type":"Person","name":"Rayhan Zaman Rafee","url":"https://github.com/Rafee885"}}</script>
 <style>
   :root {
     --bg: #f4f7f5; --card: #ffffff; --ink: #14201b; --muted: #5b6b64; --line: #dde6e1;
@@ -288,6 +295,25 @@
     </div>
   </div>
 
+  <nav class="about" aria-label="Popular job searches">
+    <div>
+      <h2>Popular job searches in Bangladesh</h2>
+      <p>
+        <a href="jobs/wordpress-jobs-in-bangladesh/">WordPress jobs</a> &middot;
+        <a href="jobs/accounting-jobs-in-bangladesh/">Accounting jobs</a> &middot;
+        <a href="jobs/graphic-design-jobs-in-bangladesh/">Graphic design jobs</a> &middot;
+        <a href="jobs/data-entry-jobs-in-bangladesh/">Data entry jobs</a> &middot;
+        <a href="jobs/customer-support-jobs-in-bangladesh/">Customer support jobs</a> &middot;
+        <a href="jobs/python-jobs-in-bangladesh/">Python jobs</a> &middot;
+        <a href="jobs/web-developer-jobs-in-bangladesh/">Web developer jobs</a> &middot;
+        <a href="jobs/digital-marketing-jobs-in-bangladesh/">Digital marketing jobs</a> &middot;
+        <a href="jobs/content-writing-jobs-in-bangladesh/">Content writing jobs</a> &middot;
+        <a href="jobs/fresher-jobs-in-bangladesh/">Fresher jobs</a> &middot;
+        <a href="jobs/remote-jobs-for-bangladeshis/">Remote jobs for Bangladeshis</a> &middot;
+        <a href="jobs/bcs-and-government-job-preparation/">BCS and government jobs</a>
+      </p>
+    </div>
+  </nav>
   <section class="about" aria-labelledby="about-h">
     <img src="https://github.com/Rafee885.png?size=200" width="84" height="84" alt="Photo of Rayhan Zaman Rafee" loading="lazy">
     <div>
@@ -745,6 +771,10 @@
   if (['ask', 'apply', 'cv', 'line', 'track', 'post', 'admin'].indexOf(startTab) >= 0) showTab(startTab);
 
   $('form').addEventListener('submit', function (e) { e.preventDefault(); findJobs(); });
+
+  // Links like ?q=WordPress (from the landing pages) start the search straight away.
+  var qStart = new URLSearchParams(location.search).get('q');
+  if (qStart && !startTab) { $('skills').value = qStart.slice(0, 100); findJobs(); }
 
   $('go').addEventListener('click', function () {
     var p = profile();
