@@ -53,7 +53,7 @@ function reply(body, status, env) {
 }
 
 async function callGemini(env, body) {
-  const model = env.MODEL || 'gemini-2.5-flash';
+  const model = env.MODEL || 'gemini-3.5-flash-lite';
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
   const res = await fetch(url, {
     method: 'POST',
