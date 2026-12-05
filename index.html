@@ -84,6 +84,12 @@
   .msg.ai { background: var(--bg); border: 1px solid var(--line); }
   .follow { display: flex; gap: 8px; margin-top: 12px; }
   .follow input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; }
+  .about { display: flex; gap: 18px; align-items: center; margin-top: 36px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: var(--shadow); }
+  .about img { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; flex: none; border: 3px solid var(--green-soft); }
+  .about h2 { margin: 0 0 4px; font-size: 1.1rem; }
+  .about p { margin: 4px 0; }
+  .about a { color: var(--green); font-weight: 600; }
+  @media (max-width: 560px) { .about { flex-direction: column; text-align: center; } }
   footer { margin: 40px 0 28px; color: var(--muted); font-size: .85rem; }
   footer a { color: var(--green); }
   .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 2px; margin-top: 4px; border-bottom: 1px solid var(--line); }
@@ -249,6 +255,16 @@
       <button class="chip" id="trackimp" type="button">Restore from backup</button>
     </div>
   </div>
+
+  <section class="about" aria-labelledby="about-h">
+    <img src="https://github.com/Rafee885.png?size=200" width="84" height="84" alt="Photo of Rayhan Zaman Rafee" loading="lazy">
+    <div>
+      <h2 id="about-h">About the creator</h2>
+      <p><b>Rayhan Zaman Rafee</b> &middot; Made in Bangladesh</p>
+      <p class="hint">I built this free tool to help people in Bangladesh find work, write better CVs and apply with confidence. It is a free project with no ads and no sign-up.</p>
+      <p><a href="https://github.com/Rafee885">GitHub profile</a> &middot; <a href="https://rafee885.github.io/learncode-hub/">LearnCode Hub, my free coding site</a></p>
+    </div>
+  </section>
 
   <footer>
     <p>Jobs come from public sources and can be old or closed, so open the link and check before you apply. Never pay anyone to get a job. Salaries shown come from the posting, not from this site.</p>
