@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BD Job Guide AI</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 16px; line-height: 1.5; color: #1a1a1a; }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  p.note { color: #555; font-size: 0.9rem; margin-top: 0; }
+  label { display: block; font-weight: 600; margin-top: 12px; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; border: 1px solid #bbb; border-radius: 6px; }
+  button { margin-top: 16px; padding: 10px 18px; font: inherit; border: 0; border-radius: 6px; background: #006a4e; color: #fff; cursor: pointer; }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  #chat { margin-top: 20px; }
+  .msg { padding: 10px 12px; border-radius: 8px; margin: 8px 0; white-space: pre-wrap; }
+  .user { background: #eef3f1; }
+  .ai { background: #f7f7f7; border: 1px solid #e2e2e2; }
+  .err { background: #fdecec; border: 1px solid #f3b5b5; }
+</style>
+</head>
+<body>
+<h1>BD Job Guide AI</h1>
+<p class="note">Tell me about yourself. I suggest roles, skill gaps, a study plan, CV tips and where to apply. I do not list live vacancies, so always check the job site yourself.</p>
+
+<form id="form">
+  <label for="skills">Skills</label>
+  <input id="skills" required placeholder="e.g. PHP, WordPress, SEO, Excel">
+  <label for="edu">Education</label>
+  <input id="edu" required placeholder="e.g. BSc in CSE">
+  <label for="city">City</label>
+  <input id="city" required placeholder="e.g. Dhaka">
+  <label for="exp">Experience</label>
+  <input id="exp" required placeholder="e.g. fresher, or 2 years in web development">
+  <label for="extra">Anything else (optional)</label>
+  <textarea id="extra" rows="2" placeholder="e.g. I want remote work"></textarea>
+  <button id="go" type="submit">Get my guide</button>
+</form>
+
+<div id="chat" aria-live="polite"></div>
+
+<form id="follow" hidden>
+  <label for="q">Follow-up question</label>
+  <input id="q" maxlength="500" placeholder="e.g. How do I improve my CV summary?">
+  <button type="submit">Ask</button>
+</form>
+
+<script>
+  // Set this to your deployed Cloudflare Worker URL.
+  var WORKER_URL = 'https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev';
+  var chatHistory = [];
+
+  function add(cls, text) {
+    var d = document.createElement('div');
+    d.className = 'msg ' + cls;
+    d.textContent = text;
+    document.getElementById('chat').appendChild(d);
+    return d;
+  }
+
+  async function send(text, button) {
+    chatHistory.push({ role: 'user', text: text });
+    add('user', text);
+    var wait = add('ai', 'Thinking...');
+    button.disabled = true;
+    try {
+      var res = await fetch(WORKER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: chatHistory })
+      });
+      var data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      wait.textContent = data.answer;
+      chatHistory.push({ role: 'model', text: data.answer });
+      document.getElementById('follow').hidden = false;
+    } catch (e) {
+      wait.className = 'msg err';
+      wait.textContent = 'Error: ' + e.message;
+      chatHistory.pop();
+    }
+    button.disabled = false;
+  }
+
+  document.getElementById('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = function (id) { return document.getElementById(id).value.trim(); };
+    var text = 'Skills: ' + v('skills') + '. Education: ' + v('edu') + '. City: ' + v('city') +
+      '. Experience: ' + v('exp') + '.' + (v('extra') ? ' Notes: ' + v('extra') : '');
+    send(text, document.getElementById('go'));
+  });
+
+  document.getElementById('follow').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var q = document.getElementById('q');
+    if (!q.value.trim()) return;
+    var text = q.value.trim();
+    q.value = '';
+    send(text, e.target.querySelector('button'));
+  });
+</script>
+</body>
+</html>
