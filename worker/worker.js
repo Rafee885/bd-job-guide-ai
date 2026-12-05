@@ -187,7 +187,7 @@ async function guide(payload, env, systemPrompt) {
   const data = await callGemini(env, {
     systemInstruction: { parts: [{ text: systemPrompt || GUIDE_PROMPT }] },
     contents: contents,
-    generationConfig: { temperature: 0.4, maxOutputTokens: 2048 }
+    generationConfig: { temperature: 0.4, maxOutputTokens: 4096 }
   });
   if (data.failed) return upstreamError(env, data);
   return reply({ answer: textOf(data) || 'No answer. Please rephrase.' }, 200, env);
@@ -256,7 +256,7 @@ async function jobs(payload, env) {
     const plain = await callGemini(env, {
       systemInstruction: { parts: [{ text: ROLES_PROMPT }] },
       contents: [{ role: 'user', parts: [{ text: ask }] }],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 1024 }
+      generationConfig: { temperature: 0.3, maxOutputTokens: 2048 }
     });
     const remote = await remotePromise;
     if (plain.failed) {
@@ -297,7 +297,7 @@ async function cvCheck(payload, env) {
   const data = await callGemini(env, {
     systemInstruction: { parts: [{ text: CV_PROMPT }] },
     contents: [{ role: 'user', parts: [{ text: 'CV:\n' + cv + '\n\nJOB DESCRIPTION:\n' + job }] }],
-    generationConfig: { temperature: 0.1, maxOutputTokens: 1500 }
+    generationConfig: { temperature: 0.1, maxOutputTokens: 4096 }
   });
   if (data.failed) return upstreamError(env, data);
   const r = parseJson(textOf(data));
@@ -315,7 +315,7 @@ async function bulletFix(payload, env) {
   const data = await callGemini(env, {
     systemInstruction: { parts: [{ text: BULLET_PROMPT }] },
     contents: [{ role: 'user', parts: [{ text: line }] }],
-    generationConfig: { temperature: 0.5, maxOutputTokens: 800 }
+    generationConfig: { temperature: 0.5, maxOutputTokens: 2048 }
   });
   if (data.failed) return upstreamError(env, data);
   const r = parseJson(textOf(data));
@@ -336,7 +336,7 @@ async function applyDraft(payload, env) {
     systemInstruction: { parts: [{ text: APPLY_PROMPT }] },
     contents: [{ role: 'user', parts: [{ text: 'Write ' + kind + ' in ' + lang + '.\nApplicant name: ' + (name || '[your name]') +
       '\n\nCV:\n' + cv + '\n\nJOB AD:\n' + job }] }],
-    generationConfig: { temperature: 0.4, maxOutputTokens: 1200 }
+    generationConfig: { temperature: 0.4, maxOutputTokens: 4096 }
   });
   if (data.failed) return upstreamError(env, data);
   const r = parseJson(textOf(data));
