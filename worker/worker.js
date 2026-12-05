@@ -33,6 +33,12 @@ const JOBS_PROMPT = [
   'tip is one practical sentence about applying. Write fit and tip in the language of the profile text.'
 ].join(' ');
 
+const ROLES_PROMPT = [
+  'You suggest job titles for job seekers in Bangladesh.',
+  'Reply with ONLY a JSON object: {"roles":["3 to 5 job titles that fit this profile"],"tip":"one practical sentence about applying"}.',
+  'Do not name companies, vacancies, salaries or deadlines. Write the tip in the language of the profile text.'
+].join(' ');
+
 const MAX_INPUT_CHARS = 1500;
 const MAX_FIELD_CHARS = 200;
 const MAX_HISTORY = 6;
@@ -173,7 +179,23 @@ async function jobs(payload, env) {
     tools: [{ google_search: {} }],
     generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
   });
-  if (data.failed) return upstreamError(env, data);
+  if (data.failed) {
+    // Web search is unavailable (often the free search quota). Fall back to role ideas only:
+    // no vacancies are listed, the page shows search links for each role instead.
+    const plain = await callGemini(env, {
+      systemInstruction: { parts: [{ text: ROLES_PROMPT }] },
+      contents: [{ role: 'user', parts: [{ text: ask }] }],
+      generationConfig: { temperature: 0.3, maxOutputTokens: 1024 }
+    });
+    if (plain.failed) return upstreamError(env, plain);
+    const p2 = parseJson(textOf(plain)) || {};
+    return reply({
+      jobs: [], sources: [],
+      roles: (Array.isArray(p2.roles) ? p2.roles : []).slice(0, 5).map(function (r) { return str(r, 80); }).filter(Boolean),
+      tip: str(p2.tip, 300),
+      note: 'Live job search is busy right now (' + data.status + '). Showing role ideas with search links instead. ' + data.detail
+    }, 200, env);
+  }
 
   const parsed = parseJson(textOf(data)) || {};
   const sources = groundedSources(data);

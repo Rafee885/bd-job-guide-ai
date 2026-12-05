@@ -62,7 +62,7 @@
 
 <script>
   // Set this to your deployed Cloudflare Worker URL.
-  var WORKER_URL = 'https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev';
+  var WORKER_URL = 'https://bd-job-guide.rayhan-zaman-rafee.workers.dev';
   var workerReady = WORKER_URL.indexOf('YOUR-WORKER') < 0;
   var chatHistory = [];
 
@@ -160,6 +160,7 @@
       } else {
         parts.push(el('div', 'msg ai', 'I could not find clear open postings right now. Try the searches below, or add more skills.'));
       }
+      if (data.note) parts.push(el('p', 'small', data.note));
       if (data.tip) parts.push(el('p', 'msg ai', 'Tip: ' + data.tip));
       var terms = (data.roles && data.roles.length ? data.roles : skillTerms);
       parts.push(searchBlock(terms, p.city));
