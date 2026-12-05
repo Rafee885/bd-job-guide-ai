@@ -300,7 +300,7 @@
 
   <footer>
     <p>Jobs come from public sources and can be old or closed, so open the link and check before you apply. Never pay anyone to get a job. Salaries shown come from the posting, not from this site.</p>
-    <p>Job listings via <a href="https://jooble.org" target="_blank" rel="noopener noreferrer">Jooble</a>. Remote jobs from <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>. Made by Rayhan Zaman Rafee in Bangladesh &middot; <a href="https://github.com/Rafee885/bd-job-guide-ai">GitHub</a></p>
+    <p>Remote jobs from <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>, <a href="https://jobicy.com" target="_blank" rel="noopener noreferrer">Jobicy</a> and <a href="https://remoteok.com" target="_blank" rel="noopener noreferrer">Remote OK</a>. Made by Rayhan Zaman Rafee in Bangladesh &middot; <a href="https://github.com/Rafee885/bd-job-guide-ai">GitHub</a></p>
   </footer>
 </div>
 
@@ -399,7 +399,7 @@
     if (j.company) card.append(el('div', 'co', j.company));
     card.append(tags([j.location, j.type, j.salary && 'Salary: ' + j.salary, j.date && 'Posted ' + j.date]));
     var tools = el('div', 'cardtools');
-    tools.append(link(j.url, 'View on Remotive →', 'go'), trackBtn(j));
+    tools.append(link(j.url, 'View on ' + (j.source || 'Remotive') + ' →', 'go'), trackBtn(j));
     card.append(tools);
     return card;
   }
@@ -454,7 +454,7 @@
         parts.push(c1);
       }
       if (data.remote && data.remote.length) {
-        parts.push(heading('Remote jobs you can do from Bangladesh', data.remote.length, 'Work from home for companies abroad. Source: Remotive.'));
+        parts.push(heading('Remote jobs you can do from Bangladesh', data.remote.length, 'Work from home for companies abroad. Sources: Remotive, Jobicy, Remote OK.'));
         var c2 = el('div', 'cards');
         data.remote.forEach(function (j) { c2.append(remoteCard(j)); });
         parts.push(c2);

@@ -24,7 +24,7 @@ Search shows, in this order:
 
 1. Jobs posted by employers on the Post a job tab (free, reviewed by the owner in the #admin page, expire after 45 days).
 2. Jobs found by AI web search (needs the ANTHROPIC_API_KEY secret, or Gemini with search billing).
-3. Remote jobs from Remotive (link back to Remotive, cached 6 hours).
+3. Remote jobs from Remotive, Jobicy and Remote OK (each card links back to its source, cached 6 hours). Free APIs give about 7 to 20 per field.
 4. One-click searches on Bdjobs, LinkedIn and Google Jobs.
 
 ## AI provider

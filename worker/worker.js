@@ -250,41 +250,93 @@ const REMOTE_TTL = 6 * 60 * 60;
 // Only keep jobs a person in Bangladesh could actually take.
 const REMOTE_OK = /worldwide|anywhere|global|asia|apac|bangladesh|south asia|remote$/i;
 
+// Remotive categories for common fields, so a field like "accounting" also finds finance jobs.
+const REMOTE_CATS = [
+  [/account|financ|audit|bank|tax/i, 'finance-legal'],
+  [/design|graphic|ui|ux|photoshop|illustrat|figma|canva/i, 'design'],
+  [/support|customer|call cent|service/i, 'customer-support'],
+  [/data entry|data analy|excel|analyst|sql|power ?bi/i, 'data'],
+  [/market|seo|social media|ads|sales/i, 'marketing'],
+  [/writ|content|copy|translat|editor/i, 'writing'],
+  [/wordpress|python|java|php|react|node|web|software|develop|program|coding|laravel|android|app/i, 'software-dev'],
+  [/devops|cloud|aws|linux/i, 'devops'],
+  [/hr|recruit|human resource/i, 'human-resources'],
+  [/admin|assistant|virtual|secretar/i, 'customer-support']
+];
+
+// Matching Remote OK tags for those categories.
+const REMOTEOK_TAG = { 'finance-legal': 'finance', 'design': 'design', 'customer-support': 'support', 'data': 'data', 'marketing': 'marketing', 'writing': 'writing', 'software-dev': 'dev', 'devops': 'devops', 'human-resources': 'hr' };
+
 async function remoteJobs(skills) {
   const terms = String(skills).split(/[,;\n]+/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 3);
-  const lists = await Promise.all(terms.map(async function (t) {
+  const getJson = async function (url) {
     try {
-      const url = 'https://remotive.com/api/remote-jobs?limit=30&search=' + encodeURIComponent(t);
-      const res = await fetch(url, { cf: { cacheTtl: REMOTE_TTL, cacheEverything: true } });
-      if (!res.ok) return { term: t, jobs: [] };
-      const d = await res.json();
-      return { term: t, jobs: Array.isArray(d.jobs) ? d.jobs : [] };
-    } catch (e) { return { term: t, jobs: [] }; }
+      const res = await fetch(url, { headers: { 'User-Agent': 'BDJobGuideAI/1.0 (job search for Bangladesh)' }, cf: { cacheTtl: REMOTE_TTL, cacheEverything: true } });
+      return res.ok ? await res.json() : null;
+    } catch (e) { return null; }
+  };
+  const join = function (v) { return [].concat(v == null ? [] : v).join(', '); };
+  const money = function (cur, lo, hi, per) {
+    return lo && hi ? (cur ? cur + ' ' : '$') + lo + ' - ' + hi + (per ? ' ' + per : '') : '';
+  };
+  // Each source is turned into the same shape. match = the source itself filtered by the skill or category.
+  const lists = await Promise.all(terms.map(async function (t) {
+    const cat = (REMOTE_CATS.filter(function (c) { return c[0].test(t); })[0] || [])[1];
+    const r = await Promise.all([
+      getJson('https://remotive.com/api/remote-jobs?limit=100&search=' + encodeURIComponent(t)),
+      cat ? getJson('https://remotive.com/api/remote-jobs?limit=100&category=' + cat) : null,
+      getJson('https://jobicy.com/api/v2/remote-jobs?count=50&tag=' + encodeURIComponent(t)),
+      getJson('https://remoteok.com/api?tag=' + encodeURIComponent(t.toLowerCase().replace(/\s+/g, '-'))),
+      REMOTEOK_TAG[cat] ? getJson('https://remoteok.com/api?tag=' + REMOTEOK_TAG[cat]) : null
+    ]);
+    const items = [];
+    const remotive = function (d, match) {
+      for (const j of (d && Array.isArray(d.jobs) ? d.jobs : [])) items.push({
+        id: 'rm' + j.id, url: j.url, host: 'remotive.com', source: 'Remotive', title: j.title, company: j.company_name,
+        loc: j.candidate_required_location, type: str(j.job_type, 40).replace(/_/g, ' '), salary: j.salary,
+        date: j.publication_date, tags: j.tags, match: match
+      });
+    };
+    remotive(r[0], false); remotive(r[1], true);
+    for (const j of (r[2] && Array.isArray(r[2].jobs) ? r[2].jobs : [])) items.push({
+      id: 'jb' + j.id, url: j.url, host: 'jobicy.com', source: 'Jobicy', title: j.jobTitle, company: j.companyName,
+      loc: join(j.jobGeo), type: join(j.jobType), salary: money(j.salaryCurrency, j.salaryMin, j.salaryMax, j.salaryPeriod),
+      date: j.pubDate, tags: [j.jobIndustry], match: true
+    });
+    for (const j of (Array.isArray(r[3]) ? r[3] : []).concat(Array.isArray(r[4]) ? r[4] : [])) if (j && j.position) items.push({
+      id: 'ro' + j.id, url: j.url, host: 'remoteok.com', source: 'Remote OK', title: j.position, company: j.company,
+      loc: j.location, type: '', salary: money('$', j.salary_min, j.salary_max, 'per year'),
+      date: j.date, tags: j.tags, match: true
+    });
+    return { term: t, items: items };
   }));
   const seen = {};
   const strong = [];
   const weak = [];
   for (const item of lists) {
     const term = item.term.toLowerCase();
-    for (const j of item.jobs) {
-      if (!j || seen[j.id] || !/^https:\/\/remotive\.com\//.test(String(j.url || ''))) continue;
-      const loc = str(j.candidate_required_location, 80);
+    for (const j of item.items) {
+      const link = String(j.url || '').toLowerCase();
+      if (!j || seen[j.id] || (link.indexOf('https://' + j.host + '/') !== 0 && link.indexOf('https://www.' + j.host + '/') !== 0)) continue;
+      const loc = str(j.loc, 80);
       if (loc && !REMOTE_OK.test(loc)) continue;
       seen[j.id] = true;
       const inTitle = String(j.title || '').toLowerCase().indexOf(term) >= 0;
       const inTags = (Array.isArray(j.tags) ? j.tags.join(' ') : '').toLowerCase().indexOf(term) >= 0;
       const card = {
-        title: str(j.title, 120), company: str(j.company_name, 100), location: loc || 'Worldwide',
-        type: str(j.job_type, 40).replace(/_/g, ' '), salary: str(j.salary, 80),
-        date: str(j.publication_date, 10), url: j.url, _t: Date.parse(j.publication_date || '') || 0
+        title: str(j.title, 120), company: str(j.company, 100), location: loc || 'Worldwide',
+        type: str(j.type, 40), salary: str(j.salary, 80), source: j.source,
+        date: str(j.date, 10), url: j.url, _t: Date.parse(j.date || '') || 0
       };
-      // Only jobs that really mention the skill in the title or tags count as a match.
-      (inTitle || inTags ? strong : weak).push(card);
+      // A job counts as a match when the skill is in its title or tags, or the source itself matched the skill or category.
+      (inTitle || inTags || j.match ? strong : weak).push(card);
     }
   }
   const byNewest = function (a, b) { return b._t - a._t; };
   strong.sort(byNewest);
-  const out = strong.slice(0, 8);
+  weak.sort(byNewest);
+  // Fill up to 15 with jobs whose text mentions the skill (listed after the closer matches).
+  const out = strong.concat(weak.slice(0, Math.max(0, 15 - strong.length))).slice(0, 20);
   return { list: out.map(function (j) { delete j._t; return j; }), related: strong.length === 0 && weak.length > 0 };
 }
 // Recent Bangladesh listings from Jooble's official free API (https://jooble.org/api/about).
