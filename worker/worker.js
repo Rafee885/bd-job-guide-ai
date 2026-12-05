@@ -60,8 +60,20 @@ async function callGemini(env, body) {
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
     body: JSON.stringify(body)
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    // Keep Google's reason (status + message) so a bad key, quota or model name is easy to spot.
+    let detail = '';
+    try { const e = await res.json(); detail = e && e.error && e.error.message ? e.error.message : ''; } catch (x) { /* not JSON */ }
+    return { failed: true, status: res.status, detail: String(detail).slice(0, 200) };
+  }
   return res.json();
+}
+
+function upstreamError(env, d) {
+  const msg = d.status === 429
+    ? 'The free AI limit is reached for now. Try again later.'
+    : 'The AI service could not answer (' + d.status + '). ' + d.detail;
+  return reply({ error: msg }, 502, env);
 }
 
 function textOf(data) {
@@ -138,7 +150,7 @@ async function guide(payload, env) {
     contents: contents,
     generationConfig: { temperature: 0.4, maxOutputTokens: 2048 }
   });
-  if (!data) return reply({ error: 'The AI service is busy or the free limit is reached. Try again later.' }, 502, env);
+  if (data.failed) return upstreamError(env, data);
   return reply({ answer: textOf(data) || 'No answer. Please rephrase.' }, 200, env);
 }
 
@@ -161,7 +173,7 @@ async function jobs(payload, env) {
     tools: [{ google_search: {} }],
     generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
   });
-  if (!data) return reply({ error: 'The AI service is busy or the free limit is reached. Try again later.' }, 502, env);
+  if (data.failed) return upstreamError(env, data);
 
   const parsed = parseJson(textOf(data)) || {};
   const sources = groundedSources(data);
