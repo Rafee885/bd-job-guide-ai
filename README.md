@@ -1,2 +1,44 @@
-# bd-job-guide-ai
-Free AI job guide for Bangladesh: skills gap, study plan, CV tips and where to apply.
+# BD Job Guide AI
+
+A free AI career guide for job seekers in Bangladesh. You enter your skills, education, city and experience. It replies with:
+
+1. Matching roles
+2. Skill gaps
+3. A 30/60/90 day study plan
+4. CV tips
+5. Interview preparation
+6. Where to apply (types of sources, such as Bdjobs, LinkedIn, company career pages and government circulars)
+
+It works in Bangla and English.
+
+## What it does not do
+
+- It does not scrape job sites or list live vacancies. Listings go stale and many sites forbid scraping.
+- It does not invent salaries or deadlines. Any salary range is a rough estimate to verify.
+- It does not store user data.
+
+## How it works
+
+- index.html: static chat page, hosted free on GitHub Pages.
+- worker/worker.js: Cloudflare Worker that adds the system prompt, limits input size and calls a free LLM API. The API key is a Worker secret, never committed.
+
+## Run it yourself
+
+1. Get a free Gemini API key.
+2. Deploy the Worker: wrangler deploy, then wrangler secret put GEMINI_API_KEY.
+3. Optional: set ALLOWED_ORIGIN to your Pages URL so only your page can call the Worker.
+4. Set WORKER_URL in index.html to your Worker URL.
+5. Turn on GitHub Pages for the main branch.
+
+Free tiers have rate limits and can change, so check the provider terms.
+
+## Roadmap
+
+- CV text review mode
+- Bangla-first interface
+- Saved study plan export (PDF)
+- Mock interview mode
+
+## Author
+
+Rayhan Zaman Rafee, https://github.com/Rafee885
