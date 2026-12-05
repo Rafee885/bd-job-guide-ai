@@ -160,6 +160,42 @@ async function guide(payload, env) {
   return reply({ answer: textOf(data) || 'No answer. Please rephrase.' }, 200, env);
 }
 
+// Remote jobs from Remotive's free public API (https://remotive.com/api/remote-jobs).
+// Their terms: link back to the listing and name Remotive as the source (the page does both),
+// and do not fetch often. Responses are cached for 6 hours at Cloudflare to stay well under that.
+const REMOTE_TTL = 6 * 60 * 60;
+// Only keep jobs a person in Bangladesh could actually take.
+const REMOTE_OK = /worldwide|anywhere|global|asia|apac|bangladesh|south asia|remote$/i;
+
+async function remoteJobs(skills) {
+  const terms = String(skills).split(/[,;\n]+/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 3);
+  const seen = {};
+  const out = [];
+  const lists = await Promise.all(terms.map(async function (t) {
+    try {
+      const url = 'https://remotive.com/api/remote-jobs?limit=15&search=' + encodeURIComponent(t);
+      const res = await fetch(url, { cf: { cacheTtl: REMOTE_TTL, cacheEverything: true } });
+      if (!res.ok) return [];
+      const d = await res.json();
+      return Array.isArray(d.jobs) ? d.jobs : [];
+    } catch (e) { return []; }
+  }));
+  for (const list of lists) {
+    for (const j of list) {
+      if (!j || seen[j.id] || !/^https:\/\/remotive\.com\//.test(String(j.url || ''))) continue;
+      const loc = str(j.candidate_required_location, 80);
+      if (loc && !REMOTE_OK.test(loc)) continue;
+      seen[j.id] = true;
+      out.push({
+        title: str(j.title, 120), company: str(j.company_name, 100), location: loc || 'Worldwide',
+        type: str(j.job_type, 40).replace(/_/g, ' '), salary: str(j.salary, 80),
+        date: str(j.publication_date, 10), url: j.url
+      });
+    }
+  }
+  return out.slice(0, 8);
+}
+
 async function jobs(payload, env) {
   const p = payload.profile || {};
   const profile = {
@@ -174,6 +210,7 @@ async function jobs(payload, env) {
     (profile.extra ? '\nNotes: ' + profile.extra : '') +
     '\nWrite every text field in ' + (/[\u0980-\u09FF]/.test(Object.values(profile).join(' ')) ? 'Bangla' : 'English') + '.';
 
+  const remotePromise = remoteJobs(profile.skills);
   const data = await callGemini(env, {
     systemInstruction: { parts: [{ text: JOBS_PROMPT }] },
     contents: [{ role: 'user', parts: [{ text: ask }] }],
@@ -188,13 +225,18 @@ async function jobs(payload, env) {
       contents: [{ role: 'user', parts: [{ text: ask }] }],
       generationConfig: { temperature: 0.3, maxOutputTokens: 1024 }
     });
-    if (plain.failed) return upstreamError(env, plain);
+    const remote = await remotePromise;
+    if (plain.failed) {
+      if (!remote.length) return upstreamError(env, plain);
+      return reply({ jobs: [], sources: [], roles: [], tip: '', remote: remote,
+        note: 'The AI is busy right now, so here are remote jobs and search links only.' }, 200, env);
+    }
     const p2 = parseJson(textOf(plain)) || {};
     return reply({
-      jobs: [], sources: [],
+      jobs: [], sources: [], remote: remote,
       roles: (Array.isArray(p2.roles) ? p2.roles : []).slice(0, 5).map(function (r) { return str(r, 80); }).filter(Boolean),
       tip: str(p2.tip, 300),
-      note: 'Live job search is busy right now (' + data.status + '). Showing role ideas with search links instead. ' + data.detail
+      note: 'Live search of Bangladesh job sites is unavailable right now (' + data.status + '). Showing remote jobs, role ideas and search links instead.'
     }, 200, env);
   }
 
@@ -202,6 +244,7 @@ async function jobs(payload, env) {
   const sources = groundedSources(data);
   return reply({
     jobs: cleanJobs(parsed.jobs, sources),
+    remote: await remotePromise,
     roles: (Array.isArray(parsed.roles) ? parsed.roles : []).slice(0, 5).map(function (r) { return str(r, 80); }).filter(Boolean),
     tip: str(parsed.tip, 300),
     sources: sources.slice(0, 10)

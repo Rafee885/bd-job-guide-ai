@@ -4,67 +4,151 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BD Job Guide AI: find jobs in Bangladesh that fit you</title>
-<meta name="description" content="Free AI job finder for Bangladesh. Enter your skills, education and city to get open jobs that fit you, search links for Bdjobs and LinkedIn, and a career plan.">
+<meta name="description" content="Free AI job finder for Bangladesh. Search by skill or job title to get job ideas, remote jobs, links to Bdjobs and LinkedIn, and a career plan.">
+<meta name="theme-color" content="#006a4e">
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px; line-height: 1.5; color: #1a1a1a; }
-  h1 { font-size: 1.5rem; margin-bottom: 4px; }
-  h2 { font-size: 1.15rem; margin: 24px 0 8px; }
-  p.note { color: #555; font-size: 0.9rem; margin-top: 0; }
-  label { display: block; font-weight: 600; margin-top: 12px; }
-  input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; border: 1px solid #bbb; border-radius: 6px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-  button { padding: 10px 18px; font: inherit; border: 0; border-radius: 6px; background: #006a4e; color: #fff; cursor: pointer; }
-  button.alt { background: #fff; color: #006a4e; border: 1px solid #006a4e; }
-  button:disabled { opacity: 0.6; cursor: wait; }
-  .msg { padding: 10px 12px; border-radius: 8px; margin: 8px 0; white-space: pre-wrap; }
-  .user { background: #eef3f1; }
-  .ai { background: #f7f7f7; border: 1px solid #e2e2e2; }
-  .err { background: #fdecec; border: 1px solid #f3b5b5; }
-  .job { border: 1px solid #dcdcdc; border-radius: 8px; padding: 12px; margin: 10px 0; }
-  .job h3 { margin: 0; font-size: 1.05rem; }
-  .job .meta { color: #555; font-size: 0.9rem; }
-  .job .fit { margin: 6px 0; }
-  .job a, .links a { color: #006a4e; font-weight: 600; }
-  .links { display: flex; flex-wrap: wrap; gap: 6px 14px; }
-  .chip { display: inline-block; background: #eef3f1; border-radius: 999px; padding: 2px 10px; margin: 2px 4px 2px 0; font-size: 0.9rem; }
-  .small { font-size: 0.85rem; color: #555; }
+  :root {
+    --bg: #f4f7f5; --card: #ffffff; --ink: #14201b; --muted: #5b6b64; --line: #dde6e1;
+    --green: #006a4e; --green-d: #00513b; --green-soft: #e3f2ec; --red: #f42a41; --warn: #fff4e0;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 20px rgba(0,40,28,.07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e1613; --card: #16221d; --ink: #e8f0ec; --muted: #9bb0a7; --line: #243630;
+      --green: #2fbf8f; --green-d: #25a77c; --green-soft: #173428; --warn: #3a2f17; --shadow: none; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.55;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 16px; }
+  header.top { padding: 14px 0; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; color: var(--ink); }
+  .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--green); display: grid; place-items: center; }
+  .logo i { width: 14px; height: 14px; border-radius: 50%; background: var(--red); display: block; }
+  .hero { padding: 28px 0 8px; }
+  h1 { font-size: clamp(1.7rem, 5vw, 2.5rem); line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.02em; }
+  h1 em { font-style: normal; color: var(--green); }
+  .sub { color: var(--muted); font-size: 1.05rem; margin: 0 0 22px; max-width: 60ch; }
+
+  .search { display: flex; gap: 10px; background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 8px; box-shadow: var(--shadow); }
+  .search:focus-within { border-color: var(--green); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1.1rem; padding: 12px 12px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px; padding: 12px 22px; font: inherit; font-weight: 700; cursor: pointer; background: var(--green); color: #fff; }
+  .btn:hover { background: var(--green-d); }
+  .btn:disabled { opacity: .65; cursor: wait; }
+  .btn.ghost { background: transparent; color: var(--green); border: 1.5px solid var(--green); }
+  .btn.ghost:hover { background: var(--green-soft); }
+  .btn svg { width: 20px; height: 20px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; align-items: center; }
+  .chips span.lbl { color: var(--muted); font-size: .9rem; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 5px 13px; font: inherit; font-size: .92rem; cursor: pointer; }
+  .chip:hover { border-color: var(--green); color: var(--green); }
+  details.more { margin-top: 14px; }
+  details.more summary { cursor: pointer; color: var(--green); font-weight: 600; width: fit-content; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 12px; }
+  .grid2 label { font-size: .85rem; font-weight: 600; color: var(--muted); display: block; }
+  .grid2 input, .grid2 textarea { width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; }
+  .grid2 .full { grid-column: 1 / -1; }
+
+  .results { margin-top: 28px; }
+  h2 { font-size: 1.25rem; margin: 30px 0 4px; }
+  h2 .count { color: var(--muted); font-weight: 500; font-size: .95rem; }
+  .hint { color: var(--muted); font-size: .9rem; margin: 0 0 10px; }
+  .cards { display: grid; gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
+  .card h3 { margin: 0 0 2px; font-size: 1.08rem; }
+  .card .co { color: var(--muted); }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+  .tag { background: var(--green-soft); color: var(--green); border-radius: 999px; padding: 2px 10px; font-size: .82rem; font-weight: 600; }
+  .tag.date { background: transparent; color: var(--muted); font-weight: 500; }
+  .card p.fit { margin: 8px 0 0; }
+  .card a.go { display: inline-block; margin-top: 12px; font-weight: 700; color: var(--green); text-decoration: none; }
+  .card a.go:hover { text-decoration: underline; }
+  .roles { display: grid; gap: 10px; }
+  .role { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .role b { font-size: 1rem; }
+  .links { display: flex; flex-wrap: wrap; gap: 6px; }
+  .links a { text-decoration: none; font-size: .88rem; font-weight: 600; color: var(--green); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; background: var(--bg); }
+  .links a:hover { border-color: var(--green); }
+  .note { background: var(--warn); border-radius: 12px; padding: 10px 14px; font-size: .92rem; margin: 14px 0 0; }
+  .tip { background: var(--green-soft); border-radius: 12px; padding: 12px 14px; margin: 14px 0 0; }
+  .err { background: #fdecec; color: #7a1a1a; border: 1px solid #f3b5b5; border-radius: 12px; padding: 12px 14px; }
+  .loading { display: flex; align-items: center; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .spin { width: 22px; height: 22px; border: 3px solid var(--line); border-top-color: var(--green); border-radius: 50%; animation: sp .8s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .sources { color: var(--muted); font-size: .85rem; margin-top: 14px; }
+
+  .guide { margin-top: 36px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: var(--shadow); }
+  .guide h2 { margin-top: 0; }
+  .msg { padding: 10px 14px; border-radius: 12px; margin: 10px 0; white-space: pre-wrap; }
+  .msg.user { background: var(--green-soft); }
+  .msg.ai { background: var(--bg); border: 1px solid var(--line); }
+  .follow { display: flex; gap: 8px; margin-top: 12px; }
+  .follow input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; }
+  footer { margin: 40px 0 28px; color: var(--muted); font-size: .85rem; }
+  footer a { color: var(--green); }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) {
+    .search { flex-direction: column; }
+    .btn { width: 100%; padding: 14px; }
+    .grid2 { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
-<h1>BD Job Guide AI</h1>
-<p class="note">Tell me about yourself. I search the web for open jobs in Bangladesh that fit you and give you ready-made search links. You can also get a full career guide. Jobs come from public listings, so always open the posting and check it before you apply. Never pay anyone to get a job.</p>
+<div class="wrap">
+  <header class="top"><a class="brand" href="./"><span class="logo"><i></i></span> BD Job Guide AI</a></header>
 
-<form id="form">
-  <label for="skills">Skills</label>
-  <input id="skills" required maxlength="200" placeholder="e.g. PHP, WordPress, SEO, Excel">
-  <label for="edu">Education</label>
-  <input id="edu" maxlength="200" placeholder="e.g. BSc in CSE">
-  <label for="city">City</label>
-  <input id="city" maxlength="80" placeholder="e.g. Dhaka, or remote">
-  <label for="exp">Experience</label>
-  <input id="exp" maxlength="200" placeholder="e.g. fresher, or 2 years in web development">
-  <label for="extra">Anything else (optional)</label>
-  <textarea id="extra" rows="2" maxlength="400" placeholder="e.g. I want remote or part-time work"></textarea>
-  <div class="actions">
-    <button id="find" type="submit">Find jobs for me</button>
-    <button id="go" type="button" class="alt">Get my career guide</button>
-  </div>
-</form>
+  <section class="hero">
+    <h1>Find jobs in Bangladesh <em>that fit you</em></h1>
+    <p class="sub">Type a skill or job title. You get job ideas, remote jobs you can do from Bangladesh, and one-click searches on Bdjobs, LinkedIn and more. Free, no sign-up.</p>
 
-<section id="results" aria-live="polite"></section>
-<div id="chat" aria-live="polite"></div>
+    <form id="form" class="search" role="search">
+      <input id="skills" type="search" required maxlength="200" autocomplete="off" aria-label="Your skills or job title"
+        placeholder="Your skills or job title, e.g. WordPress, accounting, graphic design">
+      <button id="find" class="btn" type="submit">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        Search jobs
+      </button>
+    </form>
 
-<form id="follow" hidden>
-  <label for="q">Follow-up question</label>
-  <input id="q" maxlength="500" placeholder="e.g. How do I improve my CV summary?">
-  <button type="submit">Ask</button>
-</form>
+    <div class="chips" id="chips"><span class="lbl">Try:</span></div>
+
+    <details class="more">
+      <summary>Add details for better results (optional)</summary>
+      <div class="grid2">
+        <div><label for="edu">Education</label><input id="edu" maxlength="200" placeholder="e.g. BSc in CSE"></div>
+        <div><label for="city">City</label><input id="city" maxlength="80" placeholder="e.g. Dhaka, or remote"></div>
+        <div class="full"><label for="exp">Experience</label><input id="exp" maxlength="200" placeholder="e.g. fresher, or 2 years in web development"></div>
+        <div class="full"><label for="extra">Anything else</label><textarea id="extra" rows="2" maxlength="400" placeholder="e.g. I want part-time work"></textarea></div>
+      </div>
+    </details>
+  </section>
+
+  <section id="results" class="results" aria-live="polite"></section>
+
+  <section class="guide">
+    <h2>Need a plan, not just jobs?</h2>
+    <p class="hint">The AI career guide gives matching roles, skill gaps, a 30/60/90 day study plan, CV tips and interview prep. It uses the skills and details above.</p>
+    <button id="go" class="btn ghost" type="button">Get my career guide</button>
+    <div id="chat" aria-live="polite"></div>
+    <form id="follow" class="follow" hidden>
+      <input id="q" maxlength="500" aria-label="Follow-up question" placeholder="Ask a follow-up, e.g. How do I improve my CV summary?">
+      <button class="btn" type="submit">Ask</button>
+    </form>
+  </section>
+
+  <footer>
+    <p>Jobs come from public sources and can be old or closed, so open the link and check before you apply. Never pay anyone to get a job. Salaries shown come from the posting, not from this site.</p>
+    <p>Remote jobs from <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>. Made by Rayhan Zaman Rafee in Bangladesh &middot; <a href="https://github.com/Rafee885/bd-job-guide-ai">GitHub</a></p>
+  </footer>
+</div>
 
 <script>
-  // Set this to your deployed Cloudflare Worker URL.
+  // The deployed Cloudflare Worker that talks to the AI.
   var WORKER_URL = 'https://bd-job-guide.rayhan-zaman-rafee.workers.dev';
   var workerReady = WORKER_URL.indexOf('YOUR-WORKER') < 0;
   var chatHistory = [];
+  var EXAMPLES = ['WordPress', 'Accounting', 'Graphic design', 'Data entry', 'Customer support', 'Python'];
 
   function $(id) { return document.getElementById(id); }
   function v(id) { return $(id).value.trim(); }
@@ -74,16 +158,22 @@
     if (text != null) n.textContent = text;
     return n;
   }
-  function link(href, text) {
-    var a = el('a', null, text);
+  function link(href, text, cls) {
+    var a = el('a', cls || null, text);
     a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
     return a;
   }
-  function profile() {
-    return { skills: v('skills'), edu: v('edu'), city: v('city'), exp: v('exp'), extra: v('extra') };
-  }
+  function profile() { return { skills: v('skills'), edu: v('edu'), city: v('city'), exp: v('exp'), extra: v('extra') }; }
 
-  // Search links work even without the AI: they open the job sites' own search pages.
+  // Example chips fill the search box and search straight away.
+  EXAMPLES.forEach(function (t) {
+    var b = el('button', 'chip', t);
+    b.type = 'button';
+    b.addEventListener('click', function () { $('skills').value = t; findJobs(); });
+    $('chips').append(b);
+  });
+
+  // Search links work even when the AI is busy: they open the job sites' own search pages.
   function searchLinks(query, city) {
     var place = city && !/remote/i.test(city) ? city : 'Bangladesh';
     var q = encodeURIComponent(query);
@@ -98,33 +188,54 @@
     return box;
   }
 
-  function searchBlock(terms, city) {
+  function heading(text, count, hint) {
     var wrap = el('div');
-    wrap.append(el('h2', null, 'Search these on job sites'));
-    terms.forEach(function (t) {
-      var row = el('div', 'job');
-      row.append(el('h3', null, t), searchLinks(t, city));
-      wrap.append(row);
-    });
+    var h = el('h2', null, text);
+    if (count != null) h.append(' ', el('span', 'count', '(' + count + ')'));
+    wrap.append(h);
+    if (hint) wrap.append(el('p', 'hint', hint));
     return wrap;
   }
 
+  function roleBlock(terms, city) {
+    var wrap = el('div');
+    wrap.append(heading('Search these on job sites', null, 'Each button opens that site with the search already filled in.'));
+    var list = el('div', 'roles');
+    terms.forEach(function (t) {
+      var row = el('div', 'role');
+      row.append(el('b', null, t), searchLinks(t, city));
+      list.append(row);
+    });
+    wrap.append(list);
+    return wrap;
+  }
+
+  function tags(items) {
+    var box = el('div', 'tags');
+    items.filter(Boolean).forEach(function (t, i) { box.append(el('span', i === items.length - 1 && t.indexOf('Posted') === 0 ? 'tag date' : 'tag', t)); });
+    return box;
+  }
+
   function jobCard(j, city) {
-    var card = el('div', 'job');
+    var card = el('div', 'card');
     card.append(el('h3', null, j.title));
-    var meta = [j.company, j.location, j.type].filter(Boolean).join(' · ');
-    if (meta) card.append(el('div', 'meta', meta));
-    var extra = [j.deadline && 'Deadline: ' + j.deadline, j.salary && 'Salary: ' + j.salary].filter(Boolean).join(' · ');
-    if (extra) card.append(el('div', 'meta', extra));
+    if (j.company) card.append(el('div', 'co', j.company));
+    card.append(tags([j.location, j.type, j.salary && 'Salary: ' + j.salary, j.deadline && 'Deadline: ' + j.deadline]));
     if (j.fit) card.append(el('p', 'fit', j.fit));
     if (j.url) {
-      var p = el('p');
-      p.append(link(j.url, 'Open the posting on ' + (j.site || 'the job site') + ' →'));
-      card.append(p);
+      card.append(link(j.url, 'Open the posting on ' + (j.site || 'the job site') + ' →', 'go'));
     } else {
-      card.append(el('div', 'small', 'No checked link for this one. Search for it:'),
-        searchLinks(j.title + (j.company ? ' ' + j.company : ''), city));
+      card.append(el('p', 'hint', 'No checked link for this one. Search for it:'), searchLinks(j.title + (j.company ? ' ' + j.company : ''), city));
     }
+    return card;
+  }
+
+  function remoteCard(j) {
+    var card = el('div', 'card');
+    card.append(el('h3', null, j.title));
+    if (j.company) card.append(el('div', 'co', j.company));
+    card.append(tags([j.location, j.type, j.salary && 'Salary: ' + j.salary, j.date && 'Posted ' + j.date]));
+    card.append(link(j.url, 'View on Remotive →', 'go'));
     return card;
   }
 
@@ -141,37 +252,44 @@
 
   async function findJobs() {
     var p = profile();
+    if (!p.skills) { $('skills').focus(); return; }
     var out = $('results');
     var skillTerms = p.skills.split(/[,;\n]+/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 4);
     if (!workerReady) {
-      out.replaceChildren(el('div', 'msg ai', 'The AI search is not connected yet, so here are direct searches for your skills.'),
-        searchBlock(skillTerms, p.city));
+      out.replaceChildren(el('div', 'note', 'The AI search is not connected yet, so here are direct searches for your skills.'), roleBlock(skillTerms, p.city));
       return;
     }
     var btn = $('find');
     btn.disabled = true;
-    out.replaceChildren(el('div', 'msg ai', 'Searching for open jobs that fit you. This can take 10 to 20 seconds...'));
+    var wait = el('div', 'loading');
+    wait.append(el('div', 'spin'), el('div', null, 'Searching for jobs that fit you. This can take 10 to 20 seconds...'));
+    out.replaceChildren(wait);
+    out.scrollIntoView({ behavior: 'smooth', block: 'start' });
     try {
       var data = await post({ mode: 'jobs', profile: p });
       var parts = [];
+      if (data.note) parts.push(el('div', 'note', data.note));
+      if (data.tip) parts.push(el('div', 'tip', data.tip));
       if (data.jobs && data.jobs.length) {
-        parts.push(el('h2', null, 'Open jobs that may fit you'));
-        data.jobs.forEach(function (j) { parts.push(jobCard(j, p.city)); });
-      } else {
-        parts.push(el('div', 'msg ai', 'I could not find clear open postings right now. Try the searches below, or add more skills.'));
+        parts.push(heading('Open jobs in Bangladesh', data.jobs.length, 'Found on public job sites. Check each posting before you apply.'));
+        var c1 = el('div', 'cards');
+        data.jobs.forEach(function (j) { c1.append(jobCard(j, p.city)); });
+        parts.push(c1);
       }
-      if (data.note) parts.push(el('p', 'small', data.note));
-      if (data.tip) parts.push(el('p', 'msg ai', 'Tip: ' + data.tip));
-      var terms = (data.roles && data.roles.length ? data.roles : skillTerms);
-      parts.push(searchBlock(terms, p.city));
+      if (data.remote && data.remote.length) {
+        parts.push(heading('Remote jobs you can do from Bangladesh', data.remote.length, 'Work from home for companies abroad. Source: Remotive.'));
+        var c2 = el('div', 'cards');
+        data.remote.forEach(function (j) { c2.append(remoteCard(j)); });
+        parts.push(c2);
+      }
+      parts.push(roleBlock(data.roles && data.roles.length ? data.roles : skillTerms, p.city));
       if (data.sources && data.sources.length) {
-        var src = el('p', 'small', 'Searched: ');
-        data.sources.forEach(function (s) { src.append(el('span', 'chip', s.domain)); });
+        var src = el('p', 'sources', 'Searched: ' + data.sources.map(function (s) { return s.domain; }).join(', '));
         parts.push(src);
       }
       out.replaceChildren.apply(out, parts);
     } catch (e) {
-      out.replaceChildren(el('div', 'msg err', 'Error: ' + e.message), searchBlock(skillTerms, p.city));
+      out.replaceChildren(el('div', 'err', 'Sorry: ' + e.message), roleBlock(skillTerms, p.city));
     }
     btn.disabled = false;
   }
@@ -183,7 +301,7 @@
   }
 
   async function send(text, button) {
-    if (!workerReady) { add('err', 'The AI guide is not connected yet. Use "Find jobs for me" for direct job searches.'); return; }
+    if (!workerReady) { add('ai', 'The AI guide is not connected yet. Use the search above for direct job searches.'); return; }
     chatHistory.push({ role: 'user', text: text });
     add('user', text);
     var wait = add('ai', 'Thinking...');
@@ -194,8 +312,8 @@
       chatHistory.push({ role: 'model', text: data.answer });
       $('follow').hidden = false;
     } catch (e) {
-      wait.className = 'msg err';
-      wait.textContent = 'Error: ' + e.message;
+      wait.className = 'err';
+      wait.textContent = 'Sorry: ' + e.message;
       chatHistory.pop();
     }
     button.disabled = false;
@@ -204,8 +322,8 @@
   $('form').addEventListener('submit', function (e) { e.preventDefault(); findJobs(); });
 
   $('go').addEventListener('click', function () {
-    if (!$('form').reportValidity()) return;
     var p = profile();
+    if (!p.skills) { $('skills').focus(); return; }
     var text = 'Skills: ' + p.skills + '. Education: ' + (p.edu || 'not given') + '. City: ' + (p.city || 'not given') +
       '. Experience: ' + (p.exp || 'not given') + '.' + (p.extra ? ' Notes: ' + p.extra : '');
     send(text, $('go'));
