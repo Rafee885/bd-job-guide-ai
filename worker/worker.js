@@ -240,19 +240,21 @@ function plain(html) {
 }
 
 async function joobleJobs(env, skills, city) {
-  if (!env.JOOBLE_KEY) return [];
+  if (!env.JOOBLE_KEY) return { list: [], info: 'no key set' };
   const terms = String(skills).split(/[,;\n]+/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 2);
   const place = city && !/remote/i.test(city) ? city + ', Bangladesh' : 'Bangladesh';
+  const infos = [];
   const lists = await Promise.all(terms.map(async function (t) {
     try {
       const res = await fetch('https://jooble.org/api/' + encodeURIComponent(env.JOOBLE_KEY), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ keywords: t, location: place, page: '1' })
       });
-      if (!res.ok) return [];
+      if (!res.ok) { infos.push('http ' + res.status); return []; }
       const d = await res.json();
+      infos.push('ok ' + (Array.isArray(d.jobs) ? d.jobs.length : 0) + ' of ' + (d.totalCount || 0));
       return Array.isArray(d.jobs) ? d.jobs : [];
-    } catch (e) { return []; }
+    } catch (e) { infos.push('error ' + String(e.message).slice(0, 60)); return []; }
   }));
   const seen = {};
   const cutoff = Date.now() - MAX_AGE_DAYS * 86400000;
@@ -272,7 +274,8 @@ async function joobleJobs(env, skills, city) {
     }
   }
   out.sort(function (a, b) { return b._t - a._t; });
-  return out.slice(0, 10).map(function (j) { delete j._t; return j; }).filter(function (j) { return j.title; });
+  const final = out.slice(0, 10).map(function (j) { delete j._t; return j; }).filter(function (j) { return j.title; });
+  return { list: final, info: infos.join('; ') + ' -> kept ' + final.length };
 }
 
 async function jobs(payload, env) {
@@ -306,17 +309,18 @@ async function jobs(payload, env) {
       generationConfig: { temperature: 0.3, maxOutputTokens: 2048 }
     });
     const remote = await remotePromise;
-    const listed = await joobPromise;
+    const jo = await joobPromise;
+    const listed = jo.list;
     const why = listed.length ? 'Showing recent job listings, remote jobs and search links.'
       : 'Live search of Bangladesh job sites is unavailable right now (' + data.status + '). Showing remote jobs, role ideas and search links instead.';
     if (plain.failed) {
       if (!remote.length && !listed.length) return upstreamError(env, plain);
-      return reply({ jobs: listed, sources: [], roles: [], tip: '', remote: remote,
+      return reply({ jobs: listed, jooble: jo.info, sources: [], roles: [], tip: '', remote: remote,
         note: 'The AI is busy right now, so here are the job listings we could find and search links.' }, 200, env);
     }
     const p2 = parseJson(textOf(plain)) || {};
     return reply({
-      jobs: listed, sources: [], remote: remote,
+      jobs: listed, jooble: jo.info, sources: [], remote: remote,
       roles: (Array.isArray(p2.roles) ? p2.roles : []).slice(0, 5).map(function (r) { return str(r, 80); }).filter(Boolean),
       tip: str(p2.tip, 300),
       note: why
@@ -325,8 +329,10 @@ async function jobs(payload, env) {
 
   const parsed = parseJson(textOf(data)) || {};
   const sources = groundedSources(data);
+  const joo = await joobPromise, jooList = joo.list, jooInfo = joo.info;
   return reply({
-    jobs: (await joobPromise).concat(cleanJobs(parsed.jobs, sources)),
+    jobs: jooList.concat(cleanJobs(parsed.jobs, sources)),
+    jooble: jooInfo,
     remote: await remotePromise,
     roles: (Array.isArray(parsed.roles) ? parsed.roles : []).slice(0, 5).map(function (r) { return str(r, 80); }).filter(Boolean),
     tip: str(parsed.tip, 300),
