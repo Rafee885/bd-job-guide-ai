@@ -86,6 +86,40 @@
   .follow input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; }
   footer { margin: 40px 0 28px; color: var(--muted); font-size: .85rem; }
   footer a { color: var(--green); }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 2px; margin-top: 4px; border-bottom: 1px solid var(--line); }
+  .tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 10px 14px; border-radius: 10px 10px 0 0; cursor: pointer; white-space: nowrap; border-bottom: 3px solid transparent; }
+  .tab:hover { color: var(--ink); }
+  .tab[aria-selected="true"] { color: var(--green); border-bottom-color: var(--green); }
+  .tab .badge { background: var(--green); color: #fff; border-radius: 999px; font-size: .75rem; padding: 1px 7px; margin-left: 4px; }
+  .panel { padding-top: 22px; }
+  .panel h2.big { font-size: 1.6rem; margin: 6px 0 6px; letter-spacing: -0.01em; }
+  .field { margin-top: 12px; }
+  .field label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: 4px; }
+  .field textarea, .field input, .field select { width: 100%; padding: 11px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; }
+  .field textarea:focus, .field input:focus, .field select:focus { outline: 0; border-color: var(--green); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .score { display: flex; align-items: center; gap: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); }
+  .ring { --p: 0; width: 96px; height: 96px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    background: conic-gradient(var(--c, var(--green)) calc(var(--p) * 1%), var(--line) 0); }
+  .ring b { width: 74px; height: 74px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 1.5rem; }
+  .kw { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
+  .kw span { border-radius: 999px; padding: 3px 11px; font-size: .88rem; font-weight: 600; background: var(--green-soft); color: var(--green); }
+  .kw.miss span { background: #fdecec; color: #a3202f; }
+  @media (prefers-color-scheme: dark) { .kw.miss span { background: #3a1a1f; color: #ff8a97; } }
+  ul.fixes { padding-left: 20px; margin: 6px 0 0; }
+  ul.fixes li { margin: 6px 0; }
+  .version { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; }
+  .version p { margin: 0; }
+  .btn.small { padding: 6px 12px; font-size: .85rem; border-radius: 9px; }
+  .trackrow { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; }
+  .trackrow .st { padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; }
+  .trackrow a { color: var(--green); font-weight: 600; text-decoration: none; }
+  .due { color: #c0392b; font-weight: 700; }
+  .empty { background: var(--card); border: 1px dashed var(--line); border-radius: 14px; padding: 22px; text-align: center; color: var(--muted); }
+  .cardtools { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 12px; }
+  .cardtools .go { margin-top: 0; }
+  .linkbtn { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+  .linkbtn:hover { color: var(--green); }
   [hidden] { display: none !important; }
   @media (max-width: 560px) {
     .search { flex-direction: column; }
@@ -98,6 +132,16 @@
 <div class="wrap">
   <header class="top"><a class="brand" href="./"><span class="logo"><i></i></span> BD Job Guide AI</a></header>
 
+  <nav class="tabs" role="tablist" aria-label="Tools">
+    <button class="tab" role="tab" data-tab="find" aria-selected="true">Find jobs</button>
+    <button class="tab" role="tab" data-tab="ask" aria-selected="false">Ask the AI</button>
+    <button class="tab" role="tab" data-tab="apply" aria-selected="false">Write application</button>
+    <button class="tab" role="tab" data-tab="cv" aria-selected="false">Check my CV</button>
+    <button class="tab" role="tab" data-tab="line" aria-selected="false">Improve a CV line</button>
+    <button class="tab" role="tab" data-tab="track" aria-selected="false">My applications<span class="badge" id="trackcount" hidden>0</span></button>
+  </nav>
+
+  <div id="tab-find" class="panel">
   <section class="hero">
     <h1>Find jobs in Bangladesh <em>that fit you</em></h1>
     <p class="sub">Type a skill or job title. You get job ideas, remote jobs you can do from Bangladesh, and one-click searches on Bdjobs, LinkedIn and more. Free, no sign-up.</p>
@@ -136,6 +180,75 @@
       <button class="btn" type="submit">Ask</button>
     </form>
   </section>
+
+  </div>
+
+  <div id="tab-ask" class="panel" hidden>
+    <h2 class="big">Ask the career coach</h2>
+    <p class="sub">Ask anything about getting a job in Bangladesh, in Bangla or English. For example: "I want a job, how do I get one?"</p>
+    <div class="chips" id="askchips"></div>
+    <div id="askchat" aria-live="polite" style="margin-top:14px"></div>
+    <form id="askform" class="follow">
+      <input id="askq" maxlength="500" aria-label="Your question" placeholder="Type your question here" autocomplete="off">
+      <button class="btn" type="submit">Ask</button>
+    </form>
+    <p class="hint" style="margin-top:10px">The coach gives general advice and can be wrong. It does not know live vacancies or exam rules, so check official circulars.</p>
+  </div>
+
+  <div id="tab-apply" class="panel" hidden>
+    <h2 class="big">Write my application</h2>
+    <p class="sub">Paste your CV and the job ad. The AI writes an application email or cover letter using only what is in your CV. You review it and send it from your own email. I can't apply or message employers for you.</p>
+    <div class="row2">
+      <div class="field"><label for="apname">Your name</label><input id="apname" maxlength="80" placeholder="e.g. Rayhan Zaman"></div>
+      <div class="row2">
+        <div class="field"><label for="aplang">Language</label><select id="aplang"><option value="en">English</option><option value="bn">বাংলা</option></select></div>
+        <div class="field"><label for="apkind">Type</label><select id="apkind"><option value="email">Short email</option><option value="cover">Cover letter</option></select></div>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="apcv">Your CV (text)</label><textarea id="apcv" rows="9" maxlength="4000" placeholder="Paste the text of your CV"></textarea></div>
+      <div class="field"><label for="apjob">Job ad</label><textarea id="apjob" rows="9" maxlength="3000" placeholder="Paste the job circular or ad"></textarea></div>
+    </div>
+    <button id="apgo" class="btn" type="button" style="margin-top:12px">Write my application</button>
+    <div id="apout" aria-live="polite" style="margin-top:18px"></div>
+  </div>
+
+  <div id="tab-cv" class="panel" hidden>
+    <h2 class="big">Does your CV match the job?</h2>
+    <p class="sub">Paste your CV and the job ad. You get a match score, the keywords you already show, the ones you are missing, and 3 edits to make. Works with Bangla and English, and it ignores things like photo or father's name.</p>
+    <div class="row2">
+      <div class="field"><label for="cvtext">Your CV (text)</label><textarea id="cvtext" rows="10" maxlength="5000" placeholder="Paste the text of your CV here"></textarea></div>
+      <div class="field"><label for="jobtext">Job description</label><textarea id="jobtext" rows="10" maxlength="4000" placeholder="Paste the job circular or ad here"></textarea></div>
+    </div>
+    <p class="hint">Your text is sent to the AI only to make this result. This site does not save it.</p>
+    <button id="cvgo" class="btn" type="button">Check match</button>
+    <div id="cvout" aria-live="polite" style="margin-top:18px"></div>
+  </div>
+
+  <div id="tab-line" class="panel" hidden>
+    <h2 class="big">Make one CV line stronger</h2>
+    <p class="sub">Paste a weak line, like "Worked on website", and get 3 better versions. Where a number is missing you get a placeholder like [X%] to fill with your real result.</p>
+    <div class="field"><label for="linetext">Your CV line</label><textarea id="linetext" rows="3" maxlength="600" placeholder="e.g. Managed the company Facebook page"></textarea></div>
+    <button id="linego" class="btn" type="button" style="margin-top:12px">Improve this line</button>
+    <div id="lineout" aria-live="polite" style="margin-top:18px"></div>
+  </div>
+
+  <div id="tab-track" class="panel" hidden>
+    <h2 class="big">My applications</h2>
+    <p class="sub">Keep track of jobs you saved or applied for. It lives only in this browser, so nothing is uploaded. Use Copy backup to move it to another device.</p>
+    <form id="trackform" class="row2" style="align-items:end">
+      <div class="field"><label for="tt">Job title</label><input id="tt" required maxlength="120" placeholder="e.g. Web Developer"></div>
+      <div class="field"><label for="tc">Company</label><input id="tc" maxlength="100" placeholder="e.g. Acme Ltd"></div>
+      <div class="field"><label for="tu">Link (optional)</label><input id="tu" type="url" maxlength="500" placeholder="https://..."></div>
+      <div class="field"><label for="td">Deadline (optional)</label><input id="td" type="date"></div>
+      <div><button class="btn" type="submit">Add</button></div>
+    </form>
+    <div id="tracklist" style="margin-top:20px"></div>
+    <div class="chips" style="margin-top:14px">
+      <button class="chip" id="trackexp" type="button">Copy backup</button>
+      <button class="chip" id="trackimp" type="button">Restore from backup</button>
+    </div>
+  </div>
 
   <footer>
     <p>Jobs come from public sources and can be old or closed, so open the link and check before you apply. Never pay anyone to get a job. Salaries shown come from the posting, not from this site.</p>
@@ -223,7 +336,9 @@
     card.append(tags([j.location, j.type, j.salary && 'Salary: ' + j.salary, j.deadline && 'Deadline: ' + j.deadline]));
     if (j.fit) card.append(el('p', 'fit', j.fit));
     if (j.url) {
-      card.append(link(j.url, 'Open the posting on ' + (j.site || 'the job site') + ' →', 'go'));
+      var tools = el('div', 'cardtools');
+      tools.append(link(j.url, 'Open the posting on ' + (j.site || 'the job site') + ' →', 'go'), trackBtn(j));
+      card.append(tools);
     } else {
       card.append(el('p', 'hint', 'No checked link for this one. Search for it:'), searchLinks(j.title + (j.company ? ' ' + j.company : ''), city));
     }
@@ -235,8 +350,22 @@
     card.append(el('h3', null, j.title));
     if (j.company) card.append(el('div', 'co', j.company));
     card.append(tags([j.location, j.type, j.salary && 'Salary: ' + j.salary, j.date && 'Posted ' + j.date]));
-    card.append(link(j.url, 'View on Remotive →', 'go'));
+    var tools = el('div', 'cardtools');
+    tools.append(link(j.url, 'View on Remotive →', 'go'), trackBtn(j));
+    card.append(tools);
     return card;
+  }
+
+  // "Save to My applications" button on every job card.
+  function trackBtn(j) {
+    var b = el('button', 'linkbtn', '＋ Save to my applications');
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      addApp({ title: j.title, company: j.company || '', url: j.url || '', deadline: '' });
+      b.textContent = '✓ Saved';
+      b.disabled = true;
+    });
+    return b;
   }
 
   async function post(body) {
@@ -318,6 +447,206 @@
     }
     button.disabled = false;
   }
+
+  // ---------- Tabs ----------
+  function showTab(name) {
+    document.querySelectorAll('.tab').forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.tab === name)); });
+    ['find', 'ask', 'apply', 'cv', 'line', 'track'].forEach(function (n) { $('tab-' + n).hidden = n !== name; });
+    if (name === 'track') renderTrack();
+    try { history.replaceState(null, '', '#' + name); } catch (e) {}
+  }
+  document.querySelectorAll('.tab').forEach(function (t) { t.addEventListener('click', function () { showTab(t.dataset.tab); }); });
+
+  // ---------- Application tracker (saved only in this browser) ----------
+  var STATUS = ['Saved', 'Applied', 'Interview', 'Offer', 'Rejected'];
+  var KEY = 'bdjg.apps';
+  function loadApps() { try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function saveApps(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { /* private mode */ } countBadge(); }
+  function countBadge() {
+    var n = loadApps().length, b = $('trackcount');
+    b.textContent = n; b.hidden = n === 0;
+  }
+  function addApp(a) {
+    var apps = loadApps();
+    apps.unshift({ id: Date.now() + Math.random().toString(36).slice(2, 6), title: String(a.title).slice(0, 120), company: String(a.company || '').slice(0, 100),
+      url: /^https?:\/\//.test(a.url || '') ? a.url : '', deadline: a.deadline || '', status: 'Saved', added: new Date().toISOString().slice(0, 10) });
+    saveApps(apps);
+  }
+  function daysLeft(d) { if (!d) return null; return Math.round((new Date(d + 'T00:00:00') - new Date(new Date().toDateString())) / 86400000); }
+  function renderTrack() {
+    var apps = loadApps(), box = $('tracklist');
+    if (!apps.length) { box.replaceChildren(el('div', 'empty', 'Nothing here yet. Add a job above, or press "Save to my applications" on any job card.')); return; }
+    apps.sort(function (a, b) { return STATUS.indexOf(a.status) - STATUS.indexOf(b.status); });
+    var cards = el('div', 'cards');
+    apps.forEach(function (a) {
+      var card = el('div', 'card trackrow');
+      var left = el('div');
+      left.append(el('h3', null, a.title));
+      if (a.company) left.append(el('div', 'co', a.company));
+      var meta = el('div', 'tags');
+      if (a.deadline) {
+        var dl = daysLeft(a.deadline);
+        var txt = dl < 0 ? 'Deadline passed' : dl === 0 ? 'Deadline today' : dl + ' day' + (dl === 1 ? '' : 's') + ' left';
+        var tg = el('span', 'tag' + (dl >= 0 && dl <= 3 ? ' due' : ''), a.deadline + ' · ' + txt);
+        meta.append(tg);
+      }
+      meta.append(el('span', 'tag date', 'Added ' + a.added));
+      left.append(meta);
+      if (a.url) { var l = link(a.url, 'Open posting →'); l.style.display = 'inline-block'; l.style.marginTop = '8px'; left.append(l); }
+      var right = el('div');
+      var sel = el('select', 'st');
+      sel.setAttribute('aria-label', 'Status of ' + a.title);
+      STATUS.forEach(function (s) { var o = el('option', null, s); o.value = s; if (s === a.status) o.selected = true; sel.append(o); });
+      sel.addEventListener('change', function () { var all = loadApps(); all.forEach(function (x) { if (x.id === a.id) x.status = sel.value; }); saveApps(all); renderTrack(); });
+      var del = el('button', 'linkbtn', 'Remove');
+      del.type = 'button'; del.style.display = 'block'; del.style.marginTop = '8px';
+      del.addEventListener('click', function () { saveApps(loadApps().filter(function (x) { return x.id !== a.id; })); renderTrack(); });
+      right.append(sel, del);
+      card.append(left, right);
+      cards.append(card);
+    });
+    box.replaceChildren(cards);
+  }
+  $('trackform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    addApp({ title: v('tt'), company: v('tc'), url: v('tu'), deadline: $('td').value });
+    e.target.reset(); renderTrack();
+  });
+  $('trackexp').addEventListener('click', async function () {
+    var b = $('trackexp');
+    try { await navigator.clipboard.writeText(JSON.stringify(loadApps())); b.textContent = 'Copied ✓'; }
+    catch (e) { prompt('Copy this backup text:', JSON.stringify(loadApps())); }
+    setTimeout(function () { b.textContent = 'Copy backup'; }, 2000);
+  });
+  $('trackimp').addEventListener('click', function () {
+    var s = prompt('Paste your backup text here:');
+    if (!s) return;
+    try {
+      var a = JSON.parse(s);
+      if (!Array.isArray(a)) throw new Error('bad');
+      var clean = a.slice(0, 500).filter(function (x) { return x && x.title; }).map(function (x) {
+        return { id: String(x.id || Date.now() + Math.random()), title: String(x.title).slice(0, 120), company: String(x.company || '').slice(0, 100),
+          url: /^https?:\/\//.test(x.url || '') ? x.url : '', deadline: /^\d{4}-\d{2}-\d{2}$/.test(x.deadline || '') ? x.deadline : '',
+          status: STATUS.indexOf(x.status) >= 0 ? x.status : 'Saved', added: String(x.added || '').slice(0, 10) };
+      });
+      saveApps(clean); renderTrack();
+    } catch (e) { alert('That backup text is not valid.'); }
+  });
+  countBadge();
+
+  // ---------- CV check ----------
+  function kwBox(items, miss) {
+    var b = el('div', 'kw' + (miss ? ' miss' : ''));
+    if (!items.length) b.append(el('span', null, miss ? 'Nothing important missing' : 'None found'));
+    items.forEach(function (t) { b.append(el('span', null, t)); });
+    return b;
+  }
+  $('cvgo').addEventListener('click', async function () {
+    var btn = $('cvgo'), out = $('cvout');
+    if (!workerReady) { out.replaceChildren(el('div', 'err', 'The AI is not connected yet.')); return; }
+    var wait = el('div', 'loading'); wait.append(el('div', 'spin'), el('div', null, 'Reading your CV against the job...'));
+    out.replaceChildren(wait); btn.disabled = true;
+    try {
+      var d = await post({ mode: 'cv', cv: v('cvtext'), job: v('jobtext') });
+      var s = el('div', 'score');
+      var ring = el('div', 'ring');
+      ring.style.setProperty('--p', d.score);
+      ring.style.setProperty('--c', d.score >= 70 ? 'var(--green)' : d.score >= 45 ? '#e0a200' : 'var(--red)');
+      ring.append(el('b', null, d.score + '%'));
+      var sc = el('div');
+      sc.append(el('h3', null, d.score >= 70 ? 'Strong match' : d.score >= 45 ? 'Partial match' : 'Weak match'), el('p', null, d.summary));
+      s.append(ring, sc);
+      var parts = [s, el('h2', null, 'Keywords you already show'), kwBox(d.matched, false),
+        el('h2', null, 'Missing from your CV'), kwBox(d.missing, true), el('h2', null, 'What to change')];
+      var ul = el('ul', 'fixes');
+      d.fixes.forEach(function (f) { ul.append(el('li', null, f)); });
+      parts.push(ul, el('p', 'hint', 'Only add a skill to your CV if you really have it. A match score is a guide, not a promise.'));
+      out.replaceChildren.apply(out, parts);
+    } catch (e) { out.replaceChildren(el('div', 'err', 'Sorry: ' + e.message)); }
+    btn.disabled = false;
+  });
+
+  // ---------- CV line improver ----------
+  $('linego').addEventListener('click', async function () {
+    var btn = $('linego'), out = $('lineout');
+    if (!workerReady) { out.replaceChildren(el('div', 'err', 'The AI is not connected yet.')); return; }
+    var wait = el('div', 'loading'); wait.append(el('div', 'spin'), el('div', null, 'Rewriting your line...'));
+    out.replaceChildren(wait); btn.disabled = true;
+    try {
+      var d = await post({ mode: 'bullet', line: v('linetext') });
+      var parts = [];
+      d.versions.forEach(function (t) {
+        var row = el('div', 'version');
+        row.append(el('p', null, t));
+        var c = el('button', 'btn ghost small', 'Copy'); c.type = 'button';
+        c.addEventListener('click', async function () { try { await navigator.clipboard.writeText(t); c.textContent = 'Copied ✓'; } catch (e) { prompt('Copy this line:', t); } });
+        row.append(c); parts.push(row);
+      });
+      if (d.ask) parts.push(el('div', 'tip', d.ask));
+      out.replaceChildren.apply(out, parts);
+    } catch (e) { out.replaceChildren(el('div', 'err', 'Sorry: ' + e.message)); }
+    btn.disabled = false;
+  });
+
+  // ---------- Ask the career coach (free chat) ----------
+  var askHistory = [];
+  var STARTERS = ['I want a job. How do I get one?', 'How do I write my first CV?', 'How can I get a remote job from Bangladesh?', 'How do I spot a fake job offer?', 'আমি কীভাবে BCS-এর প্রস্তুতি শুরু করব?'];
+  STARTERS.forEach(function (t) {
+    var b = el('button', 'chip', t); b.type = 'button';
+    b.addEventListener('click', function () { askCoach(t); });
+    $('askchips').append(b);
+  });
+  async function askCoach(text) {
+    if (!text) return;
+    if (!workerReady) { $('askchat').append(el('div', 'msg ai', 'The AI is not connected yet.')); return; }
+    var chat = $('askchat'), btn = $('askform').querySelector('button');
+    askHistory.push({ role: 'user', text: text });
+    chat.append(el('div', 'msg user', text));
+    var wait = el('div', 'msg ai', 'Thinking...'); chat.append(wait);
+    wait.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    btn.disabled = true;
+    try {
+      var d = await post({ mode: 'chat', messages: askHistory });
+      wait.textContent = d.answer;
+      askHistory.push({ role: 'model', text: d.answer });
+    } catch (e) { wait.className = 'err'; wait.textContent = 'Sorry: ' + e.message; askHistory.pop(); }
+    btn.disabled = false;
+  }
+  $('askform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var t = $('askq').value.trim(); $('askq').value = '';
+    askCoach(t);
+  });
+
+  // ---------- Write my application ----------
+  $('apgo').addEventListener('click', async function () {
+    var btn = $('apgo'), out = $('apout');
+    if (!workerReady) { out.replaceChildren(el('div', 'err', 'The AI is not connected yet.')); return; }
+    var wait = el('div', 'loading'); wait.append(el('div', 'spin'), el('div', null, 'Writing your application...'));
+    out.replaceChildren(wait); btn.disabled = true;
+    try {
+      var d = await post({ mode: 'apply', cv: v('apcv'), job: v('apjob'), name: v('apname'), lang: $('aplang').value, kind: $('apkind').value });
+      var subj = el('div', 'field'); subj.append(el('label', null, 'Subject'));
+      var si = el('input'); si.value = d.subject; subj.append(si);
+      var body = el('div', 'field'); body.append(el('label', null, 'Message (you can edit it)'));
+      var ta = el('textarea'); ta.rows = 14; ta.value = d.body; body.append(ta);
+      var tools = el('div', 'chips');
+      var copy = el('button', 'btn', 'Copy'); copy.type = 'button';
+      copy.addEventListener('click', async function () {
+        try { await navigator.clipboard.writeText(si.value + '\n\n' + ta.value); copy.textContent = 'Copied ✓'; } catch (e) { prompt('Copy this:', si.value + '\n\n' + ta.value); }
+      });
+      var mail = el('a', 'btn ghost', 'Open in my email app');
+      mail.addEventListener('click', function () { mail.href = 'mailto:?subject=' + encodeURIComponent(si.value) + '&body=' + encodeURIComponent(ta.value); });
+      mail.href = '#';
+      tools.append(copy, mail);
+      var warn = el('p', 'hint', 'Replace every [bracket] with your real details, check the facts, and attach your CV before you send it.');
+      out.replaceChildren(subj, body, tools, warn);
+    } catch (e) { out.replaceChildren(el('div', 'err', 'Sorry: ' + e.message)); }
+    btn.disabled = false;
+  });
+
+  var startTab = location.hash.replace('#', '');
+  if (['ask', 'apply', 'cv', 'line', 'track'].indexOf(startTab) >= 0) showTab(startTab);
 
   $('form').addEventListener('submit', function (e) { e.preventDefault(); findJobs(); });
 

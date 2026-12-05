@@ -39,6 +39,39 @@ const ROLES_PROMPT = [
   'Do not name companies, vacancies, salaries or deadlines. Write the tip in the language of the profile text.'
 ].join(' ');
 
+const CV_PROMPT = [
+  'You compare a job seeker\'s CV with a job description, like an applicant tracking system, for jobs in Bangladesh.',
+  'The CV or job text may mix Bangla and English. Ignore common Bangladeshi CV items such as photo, father\'s name, NID or religion: never penalize them.',
+  'Reply with ONLY a JSON object: {"score":0-100,"summary":"2 sentences","matched":["skills or keywords found in both"],',
+  '"missing":["important keywords or skills in the job that the CV lacks"],"fixes":["3 specific edits to make to the CV for this job"]}.',
+  'Base the score on how many of the job\'s required skills, tools and experience the CV really shows. Do not invent CV content.',
+  'Write summary and fixes in the language the CV is mostly written in (Bangla or English).'
+].join(' ');
+
+const BULLET_PROMPT = [
+  'You improve one CV line for a job seeker in Bangladesh.',
+  'Reply with ONLY a JSON object: {"versions":["3 stronger rewrites"],"ask":"one question asking for a number or result they could add"}.',
+  'Start each rewrite with a strong action verb. Keep it to one line. Never invent facts, numbers or tools that are not in the original.',
+  'If the original has no number, use a placeholder like [X%] or [N] so the user fills in the real figure.',
+  'Write in the same language as the original line (Bangla or English).'
+].join(' ');
+
+const CHAT_PROMPT = [
+  'You are a friendly, honest career coach for people in Bangladesh who want a job.',
+  'Answer the question directly, in short clear steps. Typical questions: "I want a job, how do I get one?", how to write a CV, where to apply, how to prepare for an interview, BCS or BPSC and bank jobs, freelancing and remote work, fresher jobs, how to spot job scams.',
+  'If you need one fact to help (their skills, education or goal), answer what you can and ask that one question at the end.',
+  'Name only types of places to look (Bdjobs, LinkedIn, company career pages, government circular notices, university career centres, freelance marketplaces). Never invent vacancies, company names, salaries, deadlines or exam rules; if unsure, say so and tell them to check the official circular.',
+  'Warn that real employers never ask for money to give a job. Keep replies under 250 words. Reply in the language the user writes in (Bangla or English).'
+].join(' ');
+
+const APPLY_PROMPT = [
+  'You write a job application for a job seeker in Bangladesh.',
+  'Use ONLY facts found in the CV text. Never invent skills, experience, degrees or numbers. Where a needed detail is missing, put a placeholder in square brackets such as [your phone number].',
+  'Reply with ONLY a JSON object: {"subject":"email subject line","body":"the full email or letter text with line breaks as \\n"}.',
+  'Keep it short (120 to 200 words), polite and specific to the job: say which role, give 2 or 3 strongest matching points from the CV, mention that the CV is attached, and end with a thank-you and the name.',
+  'Write in the requested language (Bangla or English).'
+].join(' ');
+
 const MAX_INPUT_CHARS = 1500;
 const MAX_FIELD_CHARS = 200;
 const MAX_HISTORY = 6;
@@ -140,7 +173,7 @@ function cleanJobs(raw, sources) {
   }).filter(function (j) { return j.title; });
 }
 
-async function guide(payload, env) {
+async function guide(payload, env, systemPrompt) {
   const messages = Array.isArray(payload.messages) ? payload.messages.slice(-MAX_HISTORY) : [];
   const contents = [];
   for (const m of messages) {
@@ -152,7 +185,7 @@ async function guide(payload, env) {
     return reply({ error: 'Last message must be from the user.' }, 400, env);
   }
   const data = await callGemini(env, {
-    systemInstruction: { parts: [{ text: GUIDE_PROMPT }] },
+    systemInstruction: { parts: [{ text: systemPrompt || GUIDE_PROMPT }] },
     contents: contents,
     generationConfig: { temperature: 0.4, maxOutputTokens: 2048 }
   });
@@ -251,6 +284,66 @@ async function jobs(payload, env) {
   }, 200, env);
 }
 
+function strList(a, n, max) {
+  return (Array.isArray(a) ? a : []).slice(0, n).map(function (x) { return str(x, max || 120); }).filter(Boolean);
+}
+
+async function cvCheck(payload, env) {
+  const cv = str(payload.cv, 5000);
+  const job = str(payload.job, 4000);
+  if (cv.length < 40 || job.length < 40) {
+    return reply({ error: 'Paste your CV text and the job description (at least a few lines each).' }, 400, env);
+  }
+  const data = await callGemini(env, {
+    systemInstruction: { parts: [{ text: CV_PROMPT }] },
+    contents: [{ role: 'user', parts: [{ text: 'CV:\n' + cv + '\n\nJOB DESCRIPTION:\n' + job }] }],
+    generationConfig: { temperature: 0.1, maxOutputTokens: 1500 }
+  });
+  if (data.failed) return upstreamError(env, data);
+  const r = parseJson(textOf(data));
+  if (!r) return reply({ error: 'The AI gave an unreadable answer. Please try again.' }, 502, env);
+  const score = Math.max(0, Math.min(100, Math.round(Number(r.score) || 0)));
+  return reply({
+    score: score, summary: str(r.summary, 400),
+    matched: strList(r.matched, 15), missing: strList(r.missing, 15), fixes: strList(r.fixes, 5, 300)
+  }, 200, env);
+}
+
+async function bulletFix(payload, env) {
+  const line = str(payload.line, 600);
+  if (line.length < 8) return reply({ error: 'Paste one CV line to improve.' }, 400, env);
+  const data = await callGemini(env, {
+    systemInstruction: { parts: [{ text: BULLET_PROMPT }] },
+    contents: [{ role: 'user', parts: [{ text: line }] }],
+    generationConfig: { temperature: 0.5, maxOutputTokens: 800 }
+  });
+  if (data.failed) return upstreamError(env, data);
+  const r = parseJson(textOf(data));
+  if (!r) return reply({ error: 'The AI gave an unreadable answer. Please try again.' }, 502, env);
+  return reply({ versions: strList(r.versions, 3, 300), ask: str(r.ask, 300) }, 200, env);
+}
+
+async function applyDraft(payload, env) {
+  const cv = str(payload.cv, 4000);
+  const job = str(payload.job, 3000);
+  const name = str(payload.name, 80);
+  const lang = payload.lang === 'bn' ? 'Bangla' : 'English';
+  const kind = payload.kind === 'cover' ? 'a cover letter' : 'a short application email';
+  if (cv.length < 40 || job.length < 30) {
+    return reply({ error: 'Paste your CV text and the job ad (at least a few lines each).' }, 400, env);
+  }
+  const data = await callGemini(env, {
+    systemInstruction: { parts: [{ text: APPLY_PROMPT }] },
+    contents: [{ role: 'user', parts: [{ text: 'Write ' + kind + ' in ' + lang + '.\nApplicant name: ' + (name || '[your name]') +
+      '\n\nCV:\n' + cv + '\n\nJOB AD:\n' + job }] }],
+    generationConfig: { temperature: 0.4, maxOutputTokens: 1200 }
+  });
+  if (data.failed) return upstreamError(env, data);
+  const r = parseJson(textOf(data));
+  if (!r || !r.body) return reply({ error: 'The AI gave an unreadable answer. Please try again.' }, 502, env);
+  return reply({ subject: str(r.subject, 160), body: String(r.body).slice(0, 4000) }, 200, env);
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(env) });
@@ -258,6 +351,12 @@ export default {
     let payload;
     try { payload = await request.json(); } catch (e) { return reply({ error: 'Invalid JSON.' }, 400, env); }
     if (!env.GEMINI_API_KEY) return reply({ error: 'The Worker has no GEMINI_API_KEY secret yet.' }, 500, env);
-    return payload && payload.mode === 'jobs' ? jobs(payload, env) : guide(payload || {}, env);
+    payload = payload || {};
+    if (payload.mode === 'jobs') return jobs(payload, env);
+    if (payload.mode === 'cv') return cvCheck(payload, env);
+    if (payload.mode === 'bullet') return bulletFix(payload, env);
+    if (payload.mode === 'apply') return applyDraft(payload, env);
+    if (payload.mode === 'chat') return guide(payload, env, CHAT_PROMPT);
+    return guide(payload, env);
   }
 };
