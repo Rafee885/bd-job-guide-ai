@@ -29,7 +29,8 @@ const JOBS_PROMPT = [
   '{"jobs":[{"title":"","company":"","location":"","type":"","deadline":"","salary":"","url":"","fit":""}],',
   '"roles":["role names worth searching for"],"tip":""}',
   'url must be the posting page you found. fit is one short sentence on why it suits this person.',
-  'Give up to 8 jobs, best fit first. roles has 3 to 5 job titles for this profile.',
+  'Search several times (Bdjobs, LinkedIn, company pages, remote boards) and give up to 15 different jobs, best fit first, mixing on-site, hybrid and remote.'
+  ,'Include salary whenever the posting shows it. roles has 3 to 5 job titles for this profile.',
   'tip is one practical sentence about applying. Write fit and tip in the language of the profile text.'
 ].join(' ');
 
@@ -110,7 +111,7 @@ async function callClaude(env, body) {
     system: body.systemInstruction && body.systemInstruction.parts ? body.systemInstruction.parts.map(function (p) { return p.text; }).join('\n') : undefined,
     messages: msgs
   };
-  if (search) req.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4, user_location: { type: 'approximate', country: 'BD', city: 'Dhaka' } }];
+  if (search) req.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 6, user_location: { type: 'approximate', country: 'BD', city: 'Dhaka' } }];
   const texts = [], chunks = [], seen = {};
   for (let turn = 0; turn < 3; turn++) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -207,7 +208,7 @@ function groundedSources(data) {
 // so a made-up URL never reaches the user. Otherwise the page shows search links instead.
 function cleanJobs(raw, sources) {
   const domains = sources.map(function (s) { return s.domain; });
-  const jobs = Array.isArray(raw) ? raw.slice(0, 8) : [];
+  const jobs = Array.isArray(raw) ? raw.slice(0, 15) : [];
   return jobs.map(function (j) {
     const url = str(j.url, 500);
     const host = hostOf(url);
@@ -355,7 +356,7 @@ async function jobsInner(payload, env) {
     systemInstruction: { parts: [{ text: JOBS_PROMPT }] },
     contents: [{ role: 'user', parts: [{ text: ask }] }],
     tools: [{ google_search: {} }],
-    generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
+    generationConfig: { temperature: 0.2, maxOutputTokens: 6000 }
   });
   if (data.failed) {
     // Web search is unavailable (often the free search quota). Fall back to role ideas only:
@@ -562,11 +563,22 @@ async function adminAction(payload, env) {
 async function jobs(payload, env) {
   const p = payload.profile || {};
   const posted = await listLive(env, str(p.skills, MAX_FIELD_CHARS), str(p.city, 80));
-  const res = await jobsInner(payload, env);
-  if (res.status === 400) return res;
-  let d = {};
-  if (res.status === 200) { d = await res.json(); }
-  else if (!posted.length) return res;
+  // Plain searches (skill and city only) are cached for 6 hours, so repeat clicks are instant and cheap.
+  const plain = !str(p.edu, 10) && !str(p.exp, 10) && !str(p.extra, 10);
+  const ckey = 'jc:' + str(p.skills, 100).toLowerCase().replace(/\s+/g, ' ') + '|' + str(p.city, 40).toLowerCase();
+  let d = null;
+  if (env.JOBS && plain) { try { d = JSON.parse(await env.JOBS.get(ckey)); } catch (e) { d = null; } }
+  if (!d) {
+    const res = await jobsInner(payload, env);
+    if (res.status === 400) return res;
+    if (res.status === 200) {
+      d = await res.json();
+      if (env.JOBS && plain && Array.isArray(d.jobs) && d.jobs.length >= 3) {
+        try { await env.JOBS.put(ckey, JSON.stringify(d), { expirationTtl: 21600 }); } catch (e) { /* cache is optional */ }
+      }
+    } else if (!posted.length) return res;
+    else d = {};
+  }
   d.jobs = posted.concat(d.jobs || []);
   d.remote = d.remote || []; d.roles = d.roles || []; d.sources = d.sources || [];
   if (posted.length) d.note = 'Top results are jobs posted directly by employers on this site. Below them: remote jobs and one-click searches on Bangladesh job sites.';
