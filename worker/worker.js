@@ -171,7 +171,8 @@ async function jobs(payload, env) {
   const ask = 'Today is ' + new Date().toISOString().slice(0, 10) + '. Find open jobs in Bangladesh for this person.\n' +
     'Skills: ' + profile.skills + '\nEducation: ' + (profile.edu || 'not given') +
     '\nCity: ' + (profile.city || 'anywhere in Bangladesh') + '\nExperience: ' + (profile.exp || 'not given') +
-    (profile.extra ? '\nNotes: ' + profile.extra : '');
+    (profile.extra ? '\nNotes: ' + profile.extra : '') +
+    '\nWrite every text field in ' + (/[\u0980-\u09FF]/.test(Object.values(profile).join(' ')) ? 'Bangla' : 'English') + '.';
 
   const data = await callGemini(env, {
     systemInstruction: { parts: [{ text: JOBS_PROMPT }] },
