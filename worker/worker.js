@@ -229,6 +229,52 @@ async function remoteJobs(skills) {
   return out.slice(0, 8);
 }
 
+// Recent Bangladesh listings from Jooble's official free API (https://jooble.org/api/about).
+// Needs a free key stored as the Worker secret JOOBLE_KEY. Without it this returns nothing.
+const MAX_AGE_DAYS = 45;
+
+function plain(html) {
+  return String(html == null ? '' : html).replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&amp;|&quot;|&#39;/g, function (m) {
+    return m === '&amp;' ? '&' : m === '&quot;' ? '"' : m === '&#39;' ? "'" : ' ';
+  }).replace(/\s+/g, ' ').trim();
+}
+
+async function joobleJobs(env, skills, city) {
+  if (!env.JOOBLE_KEY) return [];
+  const terms = String(skills).split(/[,;\n]+/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 2);
+  const place = city && !/remote/i.test(city) ? city + ', Bangladesh' : 'Bangladesh';
+  const lists = await Promise.all(terms.map(async function (t) {
+    try {
+      const res = await fetch('https://jooble.org/api/' + encodeURIComponent(env.JOOBLE_KEY), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keywords: t, location: place, page: '1' })
+      });
+      if (!res.ok) return [];
+      const d = await res.json();
+      return Array.isArray(d.jobs) ? d.jobs : [];
+    } catch (e) { return []; }
+  }));
+  const seen = {};
+  const cutoff = Date.now() - MAX_AGE_DAYS * 86400000;
+  const out = [];
+  for (const list of lists) {
+    for (const j of list) {
+      const link = str(j.link, 600);
+      if (!j || !/^https?:\/\//i.test(link) || seen[link]) continue;
+      const when = Date.parse(j.updated || '');
+      if (when && when < cutoff) continue; // too old
+      seen[link] = true;
+      out.push({
+        title: str(plain(j.title), 120), company: str(j.company, 100), location: str(j.location, 100),
+        type: str(j.type, 40), salary: str(j.salary, 80), fit: str(plain(j.snippet), 260),
+        url: link, site: str(j.source, 60) || hostOf(link) || 'Jooble', date: when ? new Date(when).toISOString().slice(0, 10) : '', _t: when || 0
+      });
+    }
+  }
+  out.sort(function (a, b) { return b._t - a._t; });
+  return out.slice(0, 10).map(function (j) { delete j._t; return j; }).filter(function (j) { return j.title; });
+}
+
 async function jobs(payload, env) {
   const p = payload.profile || {};
   const profile = {
@@ -244,6 +290,7 @@ async function jobs(payload, env) {
     '\nWrite every text field in ' + (/[\u0980-\u09FF]/.test(Object.values(profile).join(' ')) ? 'Bangla' : 'English') + '.';
 
   const remotePromise = remoteJobs(profile.skills);
+  const joobPromise = joobleJobs(env, profile.skills, profile.city);
   const data = await callGemini(env, {
     systemInstruction: { parts: [{ text: JOBS_PROMPT }] },
     contents: [{ role: 'user', parts: [{ text: ask }] }],
@@ -259,24 +306,27 @@ async function jobs(payload, env) {
       generationConfig: { temperature: 0.3, maxOutputTokens: 2048 }
     });
     const remote = await remotePromise;
+    const listed = await joobPromise;
+    const why = listed.length ? 'Showing recent job listings, remote jobs and search links.'
+      : 'Live search of Bangladesh job sites is unavailable right now (' + data.status + '). Showing remote jobs, role ideas and search links instead.';
     if (plain.failed) {
-      if (!remote.length) return upstreamError(env, plain);
-      return reply({ jobs: [], sources: [], roles: [], tip: '', remote: remote,
-        note: 'The AI is busy right now, so here are remote jobs and search links only.' }, 200, env);
+      if (!remote.length && !listed.length) return upstreamError(env, plain);
+      return reply({ jobs: listed, sources: [], roles: [], tip: '', remote: remote,
+        note: 'The AI is busy right now, so here are the job listings we could find and search links.' }, 200, env);
     }
     const p2 = parseJson(textOf(plain)) || {};
     return reply({
-      jobs: [], sources: [], remote: remote,
+      jobs: listed, sources: [], remote: remote,
       roles: (Array.isArray(p2.roles) ? p2.roles : []).slice(0, 5).map(function (r) { return str(r, 80); }).filter(Boolean),
       tip: str(p2.tip, 300),
-      note: 'Live search of Bangladesh job sites is unavailable right now (' + data.status + '). Showing remote jobs, role ideas and search links instead.'
+      note: why
     }, 200, env);
   }
 
   const parsed = parseJson(textOf(data)) || {};
   const sources = groundedSources(data);
   return reply({
-    jobs: cleanJobs(parsed.jobs, sources),
+    jobs: (await joobPromise).concat(cleanJobs(parsed.jobs, sources)),
     remote: await remotePromise,
     roles: (Array.isArray(parsed.roles) ? parsed.roles : []).slice(0, 5).map(function (r) { return str(r, 80); }).filter(Boolean),
     tip: str(parsed.tip, 300),

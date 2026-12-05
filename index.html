@@ -268,7 +268,7 @@
 
   <footer>
     <p>Jobs come from public sources and can be old or closed, so open the link and check before you apply. Never pay anyone to get a job. Salaries shown come from the posting, not from this site.</p>
-    <p>Remote jobs from <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>. Made by Rayhan Zaman Rafee in Bangladesh &middot; <a href="https://github.com/Rafee885/bd-job-guide-ai">GitHub</a></p>
+    <p>Job listings via <a href="https://jooble.org" target="_blank" rel="noopener noreferrer">Jooble</a>. Remote jobs from <a href="https://remotive.com" target="_blank" rel="noopener noreferrer">Remotive</a>. Made by Rayhan Zaman Rafee in Bangladesh &middot; <a href="https://github.com/Rafee885/bd-job-guide-ai">GitHub</a></p>
   </footer>
 </div>
 
@@ -349,7 +349,7 @@
     var card = el('div', 'card');
     card.append(el('h3', null, j.title));
     if (j.company) card.append(el('div', 'co', j.company));
-    card.append(tags([j.location, j.type, j.salary && 'Salary: ' + j.salary, j.deadline && 'Deadline: ' + j.deadline]));
+    card.append(tags([j.location, j.type, j.salary && 'Salary: ' + j.salary, j.deadline && 'Deadline: ' + j.deadline, j.date && 'Posted ' + j.date]));
     if (j.fit) card.append(el('p', 'fit', j.fit));
     if (j.url) {
       var tools = el('div', 'cardtools');
