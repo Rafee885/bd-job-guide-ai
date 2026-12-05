@@ -202,33 +202,41 @@ const REMOTE_OK = /worldwide|anywhere|global|asia|apac|bangladesh|south asia|rem
 
 async function remoteJobs(skills) {
   const terms = String(skills).split(/[,;\n]+/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 3);
-  const seen = {};
-  const out = [];
   const lists = await Promise.all(terms.map(async function (t) {
     try {
-      const url = 'https://remotive.com/api/remote-jobs?limit=15&search=' + encodeURIComponent(t);
+      const url = 'https://remotive.com/api/remote-jobs?limit=30&search=' + encodeURIComponent(t);
       const res = await fetch(url, { cf: { cacheTtl: REMOTE_TTL, cacheEverything: true } });
-      if (!res.ok) return [];
+      if (!res.ok) return { term: t, jobs: [] };
       const d = await res.json();
-      return Array.isArray(d.jobs) ? d.jobs : [];
-    } catch (e) { return []; }
+      return { term: t, jobs: Array.isArray(d.jobs) ? d.jobs : [] };
+    } catch (e) { return { term: t, jobs: [] }; }
   }));
-  for (const list of lists) {
-    for (const j of list) {
+  const seen = {};
+  const strong = [];
+  const weak = [];
+  for (const item of lists) {
+    const term = item.term.toLowerCase();
+    for (const j of item.jobs) {
       if (!j || seen[j.id] || !/^https:\/\/remotive\.com\//.test(String(j.url || ''))) continue;
       const loc = str(j.candidate_required_location, 80);
       if (loc && !REMOTE_OK.test(loc)) continue;
       seen[j.id] = true;
-      out.push({
+      const inTitle = String(j.title || '').toLowerCase().indexOf(term) >= 0;
+      const inTags = (Array.isArray(j.tags) ? j.tags.join(' ') : '').toLowerCase().indexOf(term) >= 0;
+      const card = {
         title: str(j.title, 120), company: str(j.company_name, 100), location: loc || 'Worldwide',
         type: str(j.job_type, 40).replace(/_/g, ' '), salary: str(j.salary, 80),
-        date: str(j.publication_date, 10), url: j.url
-      });
+        date: str(j.publication_date, 10), url: j.url, _t: Date.parse(j.publication_date || '') || 0
+      };
+      // Only jobs that really mention the skill in the title or tags count as a match.
+      (inTitle || inTags ? strong : weak).push(card);
     }
   }
-  return out.slice(0, 8);
+  const byNewest = function (a, b) { return b._t - a._t; };
+  strong.sort(byNewest);
+  const out = strong.slice(0, 8);
+  return { list: out.map(function (j) { delete j._t; return j; }), related: strong.length === 0 && weak.length > 0 };
 }
-
 // Recent Bangladesh listings from Jooble's official free API (https://jooble.org/api/about).
 // Needs a free key stored as the Worker secret JOOBLE_KEY. Without it this returns nothing.
 const MAX_AGE_DAYS = 45;
@@ -308,11 +316,11 @@ async function jobs(payload, env) {
       contents: [{ role: 'user', parts: [{ text: ask }] }],
       generationConfig: { temperature: 0.3, maxOutputTokens: 2048 }
     });
-    const remote = await remotePromise;
+    const remote = (await remotePromise).list;
     const jo = await joobPromise;
     const listed = jo.list;
     const why = listed.length ? 'Showing recent job listings, remote jobs and search links.'
-      : 'Live search of Bangladesh job sites is unavailable right now (' + data.status + '). Showing remote jobs, role ideas and search links instead.';
+      : 'I cannot list live Bangladesh vacancies yet. Showing remote jobs that match your skill, plus one-click searches on Bdjobs, LinkedIn and Google Jobs where the real Bangladesh listings are.';
     if (plain.failed) {
       if (!remote.length && !listed.length) return upstreamError(env, plain);
       return reply({ jobs: listed, jooble: jo.info, sources: [], roles: [], tip: '', remote: remote,
@@ -333,7 +341,7 @@ async function jobs(payload, env) {
   return reply({
     jobs: jooList.concat(cleanJobs(parsed.jobs, sources)),
     jooble: jooInfo,
-    remote: await remotePromise,
+    remote: (await remotePromise).list,
     roles: (Array.isArray(parsed.roles) ? parsed.roles : []).slice(0, 5).map(function (r) { return str(r, 80); }).filter(Boolean),
     tip: str(parsed.tip, 300),
     sources: sources.slice(0, 10)
