@@ -71,6 +71,11 @@ $tpl = @'
 <meta property="og:title" content="@TITLE@">
 <meta property="og:description" content="@DESC@">
 <meta property="og:url" content="@URL@">
+<meta property="og:site_name" content="BD Job Guide AI by Rafee Labs">
+<meta property="og:image" content="@BASE@og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#006a4e">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BD Job Guide AI","item":"@BASE@"},{"@type":"ListItem","position":2,"name":"@TITLE@","item":"@URL@"}]}</script>
 <style>
