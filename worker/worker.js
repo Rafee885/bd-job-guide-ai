@@ -286,7 +286,7 @@ async function joobleJobs(env, skills, city) {
   return { list: final, info: infos.join('; ') + ' -> kept ' + final.length };
 }
 
-async function jobs(payload, env) {
+async function jobsInner(payload, env) {
   const p = payload.profile || {};
   const profile = {
     skills: str(p.skills, MAX_FIELD_CHARS), edu: str(p.edu, MAX_FIELD_CHARS),
@@ -408,6 +408,122 @@ async function applyDraft(payload, env) {
   return reply({ subject: str(r.subject, 160), body: String(r.body).slice(0, 4000) }, 200, env);
 }
 
+// ---------- Jobs posted by employers (stored in Cloudflare KV, binding name JOBS) ----------
+// New posts wait in "pending" until the owner approves them in the admin screen.
+const MAX_LIVE = 300;
+const MAX_PENDING = 100;
+const JOB_DAYS = 45;
+const POSTS_PER_DAY = 3;
+// Words that mean a fake or paid "job". Real employers never charge to hire.
+const SCAM = /registration fee|security deposit|processing fee|training fee|pay (?:us|first)|send money|western union|crypto|investment|guaranteed income|earn \d|টাকা জমা|ফি জমা|রেজিস্ট্রেশন ফি/i;
+
+async function kvList(env, key) {
+  try { const a = JSON.parse((await env.JOBS.get(key)) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+
+function applyLink(j) {
+  return /^\S+@\S+\.\S+$/.test(j.apply) ? 'mailto:' + j.apply + '?subject=' + encodeURIComponent('Application: ' + j.title) : j.apply;
+}
+
+async function postJob(payload, request, env) {
+  if (!env.JOBS) return reply({ error: 'Job posting is not set up yet.' }, 503, env);
+  if (payload.hp) return reply({ ok: true }, 200, env); // honeypot: bots fill hidden fields
+  const type = ['onsite', 'hybrid', 'remote'].indexOf(payload.workType) >= 0 ? payload.workType : 'onsite';
+  const emp = ['full time', 'part time', 'contract', 'internship'].indexOf(payload.employment) >= 0 ? payload.employment : 'full time';
+  const apply = str(payload.apply, 300);
+  const j = {
+    title: str(payload.title, 100), company: str(payload.company, 100), location: str(payload.location, 80),
+    workType: type, employment: emp, salary: str(payload.salary, 60), deadline: /^\d{4}-\d{2}-\d{2}$/.test(payload.deadline || '') ? payload.deadline : '',
+    apply: apply, description: str(payload.description, 800), contactName: str(payload.contactName, 80)
+  };
+  if (j.title.length < 3 || j.company.length < 2 || j.location.length < 2) return reply({ error: 'Please fill in the job title, company and location.' }, 400, env);
+  if (j.description.length < 30) return reply({ error: 'Please describe the job in at least a few sentences.' }, 400, env);
+  if (!(/^https:\/\/\S+$/i.test(apply) || /^\S+@\S+\.\S+$/.test(apply))) return reply({ error: 'Apply link must start with https:// or be an email address.' }, 400, env);
+  if (j.deadline && j.deadline < todayStr()) return reply({ error: 'The deadline is already in the past.' }, 400, env);
+  if (SCAM.test(Object.values(j).join(' '))) {
+    return reply({ error: 'This looks like a paid or fake job offer. Real jobs never charge candidates, so it cannot be posted.' }, 400, env);
+  }
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const rlKey = 'rl:' + ip + ':' + todayStr();
+  const used = parseInt((await env.JOBS.get(rlKey)) || '0', 10);
+  if (used >= POSTS_PER_DAY) return reply({ error: 'You can post up to ' + POSTS_PER_DAY + ' jobs a day. Please try again tomorrow.' }, 429, env);
+  await env.JOBS.put(rlKey, String(used + 1), { expirationTtl: 86400 });
+  const pending = await kvList(env, 'pending');
+  if (pending.length >= MAX_PENDING) return reply({ error: 'Too many posts are waiting for review. Please try again later.' }, 503, env);
+  j.id = crypto.randomUUID();
+  j.created = new Date().toISOString();
+  pending.unshift(j);
+  await env.JOBS.put('pending', JSON.stringify(pending));
+  return reply({ ok: true }, 200, env);
+}
+
+// Employer jobs that match the search, newest first, expired ones removed.
+async function listLive(env, skills, city) {
+  if (!env.JOBS) return [];
+  const live = await kvList(env, 'live');
+  const today = todayStr();
+  const cutoff = Date.now() - JOB_DAYS * 86400000;
+  const terms = String(skills).toLowerCase().split(/[,;\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  const place = String(city || '').toLowerCase();
+  return live.filter(function (j) {
+    if (Date.parse(j.created) < cutoff) return false;
+    if (j.deadline && j.deadline < today) return false;
+    const hay = (j.title + ' ' + j.company + ' ' + j.description).toLowerCase();
+    if (!terms.some(function (t) { return hay.indexOf(t) >= 0; })) return false;
+    if (place && !/remote/.test(place) && j.workType !== 'remote' && (j.location || '').toLowerCase().indexOf(place) < 0) return false;
+    return true;
+  }).sort(function (a, b) { return Date.parse(b.created) - Date.parse(a.created); }).slice(0, 10).map(function (j) {
+    return {
+      title: j.title, company: j.company, location: j.location, type: j.workType + ' · ' + j.employment,
+      salary: j.salary, deadline: j.deadline, fit: j.description.slice(0, 240), url: applyLink(j),
+      site: 'BD Job Guide AI', date: j.created.slice(0, 10), direct: true
+    };
+  });
+}
+
+async function adminAction(payload, env) {
+  if (!env.JOBS) return reply({ error: 'Storage is not set up yet.' }, 503, env);
+  if (!env.ADMIN_TOKEN) return reply({ error: 'The admin password is not set yet.' }, 503, env);
+  const given = str(payload.token, 200);
+  // Compare in a fixed number of steps so timing does not reveal the password.
+  let diff = given.length === env.ADMIN_TOKEN.length ? 0 : 1;
+  for (let i = 0; i < env.ADMIN_TOKEN.length; i++) diff |= (given.charCodeAt(i) || 0) ^ env.ADMIN_TOKEN.charCodeAt(i);
+  if (diff !== 0) return reply({ error: 'Wrong admin password.' }, 401, env);
+  let pending = await kvList(env, 'pending');
+  let live = await kvList(env, 'live');
+  const id = str(payload.id, 60);
+  if (payload.action === 'approve') {
+    const j = pending.filter(function (x) { return x.id === id; })[0];
+    if (j) { pending = pending.filter(function (x) { return x.id !== id; }); live.unshift(j); live = live.slice(0, MAX_LIVE); }
+  } else if (payload.action === 'reject') {
+    pending = pending.filter(function (x) { return x.id !== id; });
+  } else if (payload.action === 'remove') {
+    live = live.filter(function (x) { return x.id !== id; });
+  }
+  if (['approve', 'reject', 'remove'].indexOf(payload.action) >= 0) {
+    await env.JOBS.put('pending', JSON.stringify(pending));
+    await env.JOBS.put('live', JSON.stringify(live));
+  }
+  return reply({ pending: pending, live: live }, 200, env);
+}
+
+// Search: employer-posted jobs first, then whatever the other sources found.
+async function jobs(payload, env) {
+  const p = payload.profile || {};
+  const posted = await listLive(env, str(p.skills, MAX_FIELD_CHARS), str(p.city, 80));
+  const res = await jobsInner(payload, env);
+  if (res.status === 400) return res;
+  let d = {};
+  if (res.status === 200) { d = await res.json(); }
+  else if (!posted.length) return res;
+  d.jobs = posted.concat(d.jobs || []);
+  d.remote = d.remote || []; d.roles = d.roles || []; d.sources = d.sources || [];
+  if (posted.length) d.note = 'Top results are jobs posted directly by employers on this site. Below them: remote jobs and one-click searches on Bangladesh job sites.';
+  return reply(d, 200, env);
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(env) });
@@ -418,6 +534,8 @@ export default {
     payload = payload || {};
     if (payload.mode === 'jobs') return jobs(payload, env);
     if (payload.mode === 'cv') return cvCheck(payload, env);
+    if (payload.mode === 'post') return postJob(payload, request, env);
+    if (payload.mode === 'admin') return adminAction(payload, env);
     if (payload.mode === 'bullet') return bulletFix(payload, env);
     if (payload.mode === 'apply') return applyDraft(payload, env);
     if (payload.mode === 'chat') return guide(payload, env, CHAT_PROMPT);

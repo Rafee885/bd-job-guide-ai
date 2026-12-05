@@ -145,6 +145,7 @@
     <button class="tab" role="tab" data-tab="cv" aria-selected="false">Check my CV</button>
     <button class="tab" role="tab" data-tab="line" aria-selected="false">Improve a CV line</button>
     <button class="tab" role="tab" data-tab="track" aria-selected="false">My applications<span class="badge" id="trackcount" hidden>0</span></button>
+    <button class="tab" role="tab" data-tab="post" aria-selected="false">Post a job</button>
   </nav>
 
   <div id="tab-find" class="panel">
@@ -217,6 +218,37 @@
     </div>
     <button id="apgo" class="btn" type="button" style="margin-top:12px">Write my application</button>
     <div id="apout" aria-live="polite" style="margin-top:18px"></div>
+  </div>
+
+  <div id="tab-post" class="panel" hidden>
+    <h2 class="big">Post a job for free</h2>
+    <p class="sub">Hiring in Bangladesh? Post your job here. It is free. We check every post before it goes live, usually within a day, and job seekers see it at the top of their search. Real jobs never charge candidates, so posts asking for fees are rejected.</p>
+    <form id="postform" autocomplete="off">
+      <div class="row2">
+        <div class="field"><label for="pj-title">Job title *</label><input id="pj-title" required maxlength="100" placeholder="e.g. WordPress Developer"></div>
+        <div class="field"><label for="pj-company">Company *</label><input id="pj-company" required maxlength="100" placeholder="e.g. Acme Ltd"></div>
+        <div class="field"><label for="pj-loc">Location *</label><input id="pj-loc" required maxlength="80" placeholder="e.g. Dhaka (Gulshan), or Anywhere in Bangladesh"></div>
+        <div class="field"><label for="pj-type">Work type</label><select id="pj-type"><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option></select></div>
+        <div class="field"><label for="pj-emp">Job type</label><select id="pj-emp"><option value="full time">Full time</option><option value="part time">Part time</option><option value="contract">Contract</option><option value="internship">Internship</option></select></div>
+        <div class="field"><label for="pj-sal">Salary (optional but recommended)</label><input id="pj-sal" maxlength="60" placeholder="e.g. 25,000 - 35,000 BDT / month"></div>
+        <div class="field"><label for="pj-dead">Application deadline (optional)</label><input id="pj-dead" type="date"></div>
+        <div class="field"><label for="pj-apply">How to apply *</label><input id="pj-apply" required maxlength="300" placeholder="https://... link, or an email address"></div>
+      </div>
+      <div class="field"><label for="pj-desc">Job description *</label><textarea id="pj-desc" required rows="6" maxlength="800" placeholder="What the person will do, what skills and experience you need."></textarea></div>
+      <input id="pj-hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px" placeholder="Leave this empty">
+      <button class="btn" type="submit" style="margin-top:14px">Submit for review</button>
+      <div id="postout" aria-live="polite" style="margin-top:14px"></div>
+    </form>
+    <p class="hint">By posting you confirm this is a real job at your organisation. Your apply link or email is shown publicly to job seekers.</p>
+  </div>
+
+  <div id="tab-admin" class="panel" hidden>
+    <h2 class="big">Admin: review posted jobs</h2>
+    <div class="row2" style="align-items:end">
+      <div class="field"><label for="adtoken">Admin password</label><input id="adtoken" type="password" autocomplete="off"></div>
+      <div><button id="adload" class="btn" type="button">Load posts</button></div>
+    </div>
+    <div id="adout" style="margin-top:18px"></div>
   </div>
 
   <div id="tab-cv" class="panel" hidden>
@@ -353,7 +385,7 @@
     if (j.fit) card.append(el('p', 'fit', j.fit));
     if (j.url) {
       var tools = el('div', 'cardtools');
-      tools.append(link(j.url, 'Open the posting on ' + (j.site || 'the job site') + ' →', 'go'), trackBtn(j));
+      tools.append(link(j.url, j.direct ? 'Apply now →' : 'Open the posting on ' + (j.site || 'the job site') + ' →', 'go'), trackBtn(j));
       card.append(tools);
     } else {
       card.append(el('p', 'hint', 'No checked link for this one. Search for it:'), searchLinks(j.title + (j.company ? ' ' + j.company : ''), city));
@@ -467,7 +499,7 @@
   // ---------- Tabs ----------
   function showTab(name) {
     document.querySelectorAll('.tab').forEach(function (t) { t.setAttribute('aria-selected', String(t.dataset.tab === name)); });
-    ['find', 'ask', 'apply', 'cv', 'line', 'track'].forEach(function (n) { $('tab-' + n).hidden = n !== name; });
+    ['find', 'ask', 'apply', 'cv', 'line', 'track', 'post', 'admin'].forEach(function (n) { $('tab-' + n).hidden = n !== name; });
     if (name === 'track') renderTrack();
     try { history.replaceState(null, '', '#' + name); } catch (e) {}
   }
@@ -661,8 +693,56 @@
     btn.disabled = false;
   });
 
+  // ---------- Post a job ----------
+  $('postform').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var btn = e.target.querySelector('button[type=submit]'), out = $('postout');
+    if (!workerReady) { out.replaceChildren(el('div', 'err', 'The site is not connected yet.')); return; }
+    btn.disabled = true;
+    out.replaceChildren(el('div', 'hint', 'Sending...'));
+    try {
+      await post({ mode: 'post', title: v('pj-title'), company: v('pj-company'), location: v('pj-loc'), workType: $('pj-type').value,
+        employment: $('pj-emp').value, salary: v('pj-sal'), deadline: $('pj-dead').value, apply: v('pj-apply'), description: v('pj-desc'), hp: $('pj-hp').value });
+      out.replaceChildren(el('div', 'tip', 'Thank you! Your job was sent for review. It goes live after we check it, usually within a day.'));
+      e.target.reset();
+    } catch (err) { out.replaceChildren(el('div', 'err', err.message)); }
+    btn.disabled = false;
+  });
+
+  // ---------- Admin (open with #admin): approve or reject posted jobs ----------
+  function adminCard(j, buttons) {
+    var c = el('div', 'card');
+    c.append(el('h3', null, j.title), el('div', 'co', j.company + ' · ' + j.location));
+    c.append(tags([j.workType, j.employment, j.salary && 'Salary: ' + j.salary, j.deadline && 'Deadline: ' + j.deadline]));
+    c.append(el('p', 'fit', j.description), el('p', 'hint', 'Apply: ' + j.apply + ' · Posted ' + String(j.created).slice(0, 10)));
+    var row = el('div', 'cardtools');
+    buttons.forEach(function (b) { row.append(b); });
+    c.append(row);
+    return c;
+  }
+  async function adminCall(action, id) {
+    var out = $('adout');
+    try {
+      var d = await post({ mode: 'admin', token: $('adtoken').value, action: action, id: id });
+      var parts = [el('h2', null, 'Waiting for review (' + d.pending.length + ')')];
+      if (!d.pending.length) parts.push(el('div', 'empty', 'Nothing waiting.'));
+      d.pending.forEach(function (j) {
+        var ok = el('button', 'btn small', 'Approve'); ok.type = 'button'; ok.addEventListener('click', function () { adminCall('approve', j.id); });
+        var no = el('button', 'btn ghost small', 'Reject'); no.type = 'button'; no.addEventListener('click', function () { adminCall('reject', j.id); });
+        parts.push(adminCard(j, [ok, no]));
+      });
+      parts.push(el('h2', null, 'Live (' + d.live.length + ')'));
+      d.live.forEach(function (j) {
+        var rm = el('button', 'btn ghost small', 'Remove'); rm.type = 'button'; rm.addEventListener('click', function () { if (confirm('Remove this job?')) adminCall('remove', j.id); });
+        parts.push(adminCard(j, [rm]));
+      });
+      out.replaceChildren.apply(out, parts);
+    } catch (err) { out.replaceChildren(el('div', 'err', err.message)); }
+  }
+  $('adload').addEventListener('click', function () { adminCall('list', ''); });
+
   var startTab = location.hash.replace('#', '');
-  if (['ask', 'apply', 'cv', 'line', 'track'].indexOf(startTab) >= 0) showTab(startTab);
+  if (['ask', 'apply', 'cv', 'line', 'track', 'post', 'admin'].indexOf(startTab) >= 0) showTab(startTab);
 
   $('form').addEventListener('submit', function (e) { e.preventDefault(); findJobs(); });
 
