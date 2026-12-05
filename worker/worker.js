@@ -91,7 +91,56 @@ function reply(body, status, env) {
   });
 }
 
+// Claude (Anthropic API) is used when the ANTHROPIC_API_KEY secret is set. It takes the same
+// request shape as callGemini and returns a Gemini-shaped answer, so the rest of the code is unchanged.
+// A google_search tool in the request becomes Claude's web search tool.
+async function callClaude(env, body) {
+  const msgs = [];
+  for (const c of body.contents || []) {
+    const role = c.role === 'model' ? 'assistant' : 'user';
+    const text = (c.parts || []).map(function (p) { return p.text || ''; }).join('');
+    if (!text) continue;
+    if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n' + text;
+    else msgs.push({ role: role, content: text });
+  }
+  const search = !!(body.tools && body.tools.some(function (t) { return t.google_search; }));
+  const req = {
+    model: env.CLAUDE_MODEL || 'claude-haiku-5-5',
+    max_tokens: (body.generationConfig && body.generationConfig.maxOutputTokens) || 2048,
+    system: body.systemInstruction && body.systemInstruction.parts ? body.systemInstruction.parts.map(function (p) { return p.text; }).join('\n') : undefined,
+    messages: msgs
+  };
+  if (search) req.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: 4, user_location: { type: 'approximate', country: 'BD', city: 'Dhaka' } }];
+  const texts = [], chunks = [], seen = {};
+  for (let turn = 0; turn < 3; turn++) {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify(req)
+    });
+    if (!res.ok) {
+      let detail = '';
+      try { const e = await res.json(); detail = e && e.error && e.error.message ? e.error.message : ''; } catch (x) { /* not JSON */ }
+      return { failed: true, status: res.status, detail: String(detail).slice(0, 200) };
+    }
+    const d = await res.json();
+    for (const b of d.content || []) {
+      if (b.type === 'text' && b.text) texts.push(b.text);
+      if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) {
+        for (const r of b.content) {
+          const host = hostOf(r.url);
+          if (r.url && host && !seen[host]) { seen[host] = true; chunks.push({ web: { uri: r.url, title: host } }); }
+        }
+      }
+    }
+    if (d.stop_reason !== 'pause_turn') break;
+    req.messages = msgs.concat([{ role: 'assistant', content: d.content }]);
+  }
+  return { candidates: [{ content: { parts: [{ text: texts.join('') }] }, groundingMetadata: { groundingChunks: chunks } }] };
+}
+
 async function callGemini(env, body) {
+  if (env.ANTHROPIC_API_KEY) return callClaude(env, body);
   const model = env.MODEL || 'gemini-3.5-flash-lite';
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
   const res = await fetch(url, {
@@ -110,7 +159,7 @@ async function callGemini(env, body) {
 
 function upstreamError(env, d) {
   const msg = d.status === 429
-    ? 'The free AI limit is reached for now. Try again later.'
+    ? 'The AI limit is reached for now. Try again later.'
     : 'The AI service could not answer (' + d.status + '). ' + d.detail;
   return reply({ error: msg }, 502, env);
 }
@@ -530,7 +579,7 @@ export default {
     if (request.method !== 'POST') return reply({ error: 'Use POST.' }, 405, env);
     let payload;
     try { payload = await request.json(); } catch (e) { return reply({ error: 'Invalid JSON.' }, 400, env); }
-    if (!env.GEMINI_API_KEY) return reply({ error: 'The Worker has no GEMINI_API_KEY secret yet.' }, 500, env);
+    if (!env.GEMINI_API_KEY && !env.ANTHROPIC_API_KEY) return reply({ error: 'The Worker has no AI key yet (set ANTHROPIC_API_KEY or GEMINI_API_KEY).' }, 500, env);
     payload = payload || {};
     if (payload.mode === 'jobs') return jobs(payload, env);
     if (payload.mode === 'cv') return cvCheck(payload, env);

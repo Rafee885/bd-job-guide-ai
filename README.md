@@ -18,6 +18,18 @@ The "Find jobs for me" button asks the Worker to search the web (Gemini with Goo
 - A job link is shown only if its site appeared in the search results. Otherwise you get search links, never a made-up link.
 - Postings can be old or closed, so open the link and check before you apply. Never pay anyone to get a job.
 
+## Live listings
+
+Search shows, in this order:
+
+1. Jobs posted by employers on the Post a job tab (free, reviewed by the owner in the #admin page, expire after 45 days).
+2. Jobs found by AI web search (needs the ANTHROPIC_API_KEY secret, or Gemini with search billing).
+3. Remote jobs from Remotive (link back to Remotive, cached 6 hours).
+4. One-click searches on Bdjobs, LinkedIn and Google Jobs.
+
+## AI provider
+
+If the ANTHROPIC_API_KEY secret is set, every tool uses Claude (default model claude-haiku-5-5, change with CLAUDE_MODEL) and job search uses Claude web search. Otherwise it uses Gemini (GEMINI_API_KEY, MODEL). Anthropic API use is billed per use and is separate from a Claude subscription.
 ## What it does not do
 
 - It does not scrape job sites. Jobs come from public web search results.
