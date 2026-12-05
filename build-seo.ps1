@@ -105,7 +105,7 @@ ul{padding-left:20px}
 <li><a href="@BASE@#ask">Ask the AI how to get a job</a></li>
 <li><a href="@BASE@#post">Employers: post a job for free</a></li>
 </ul>
-<p class="small">Made by Rayhan Zaman Rafee in Bangladesh. <a href="https://github.com/Rafee885">GitHub</a></p>
+<p class="small">A Rafee Labs project, made by Rayhan Zaman Rafee in Bangladesh. <a href="https://github.com/Rafee885">GitHub</a></p>
 </main>
 </body>
 </html>
